@@ -54,6 +54,8 @@ async function main(){
   edge=spawn(edgePath,['--headless=new','--remote-debugging-port='+cdp,'--user-data-dir='+profile,'--no-first-run','--no-default-browser-check',...(option('--proxy')?['--proxy-server='+option('--proxy')]:[]),'about:blank'],{stdio:'ignore',windowsHide:true});
     for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:'+cdp+'/json/version')).ok)break;}catch{}await wait(100);}
     c=await require('./v16-r2-browser-session.cjs').connect(cdp,base);
+    await c.send('Emulation.setFocusEmulationEnabled',{enabled:true});
+    await c.send('Page.bringToFront');
     await c.navigate();
     await c.ev(()=>{window.__s=document.querySelector('#app').__vue_app__._instance.proxy.$.setupState;});
     if(process.argv.includes('--ai-input-retention')){await require('./v19-ai-input-retention-browser.cjs')(c);return;}
@@ -72,7 +74,8 @@ async function main(){
     if(process.argv.includes('--memory-recovery')){await require('./v19-legacy-memory-browser.cjs')(c,{backup:option('--backup')});return;}
     if(process.argv.includes('--character-relations')){await require('./v19-character-relations-browser.cjs')(c,{backup:option('--backup')});return;}
     if(process.argv.includes('--character-batch')){await require('./v20-character-batch-browser.cjs')(c);return;}
-    if(process.argv.includes('--memory-hybrid')){await require('./v20-memory-browser.cjs')(c);return;}
+    if(process.argv.includes('--memory-classic')){await require('./v20-memory-browser.cjs')(c);return;}
+    if(process.argv.includes('--planning-wait')){await require('./v20-planning-wait-browser.cjs')(c);return;}
     if(process.argv.includes('--real-book')){await require('./v20-real-book-browser.cjs')(c,{backup:option('--backup')});return;}
     if(process.argv.includes('--settings-worldbook')){await require('./v20-settings-worldbook-browser.cjs')(c);return;}
     if(process.argv.includes('--live-vector')){await require('./v20-live-vector-browser.cjs')(c,{backup:option('--backup'),casesFile:option('--cases')});return;}

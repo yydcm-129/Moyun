@@ -9,7 +9,7 @@ function harness(extra={}){
   const calls=[],repairs=[],toasts=[];let seq=0;
   const plan={titleCandidates:['雾港回声'],genre:'悬疑',tone:'克制',characters:[{name:'林远',summary:'寻灯人'},{name:'周宁',summary:'守港人'}],userFacts:[{text:'主角在雾港寻找旧灯',source:'用户'}],volumes:[{number:1,title:'雾港',startChapter:1,endChapter:3,summary:'追查旧灯',writingRequirement:'逐章推进调查',bridge:'留下新线索'}],chapterCount:3,unfinishedMode:true};
   const ctx=vm.createContext({
-    AbortController,DOMException,Date,Set,Map,console,uid:()=> 'team-test-'+(++seq),deepClone:clone,
+    AbortController,DOMException,Date,Set,Map,console,uid:()=> 'team-test-'+(++seq),deepClone:clone,isSnowwingPresetLocked:()=>false,
     cleanAIResponse:value=>String(value||''),getAdapterCompletionText:value=>value.text,
     teamPlan:{value:plan},teamBrief:{value:'主角在雾港寻找旧灯'},teamPlanOptions:{unfinishedMode:true,chapterCount:3},
     teamBlocks:{value:[]},teamDraft:{value:null},teamReview:{value:null},teamPhase:{value:'input'},oneKeyPhase:{value:'config'},teamRawView:{value:''},

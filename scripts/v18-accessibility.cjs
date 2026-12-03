@@ -23,10 +23,13 @@ module.exports=async function(c,check,shot){
    });
    for(const [kind,selector,value,code] of [['立绘','#character-card-0 img[role="button"]','Enter','Enter'],['封面','main img[role="button"]',' ','Space']]){
     await check('键盘图片预览、Tab与Escape焦点还原 '+kind+' '+width,async()=>{
-     await c.ev((selector,kind)=>{if(kind==='封面')__s.mobileSidebarOpen=false;const el=document.querySelector(selector);el.scrollIntoView({behavior:'instant',block:'center'});el.focus({preventScroll:true});},selector,kind);await delay(200);
-     await key(value,code);await delay(200);
+     await c.ev(async(selector,kind)=>{if(kind==='封面')__s.mobileSidebarOpen=false;await Vue.nextTick();},selector,kind);
+     await c.settleAnimations(selector);
+     await c.ev(selector=>{const el=document.querySelector(selector);el.scrollIntoView({behavior:'instant',block:'center'});el.focus({preventScroll:true});},selector);
+     assert.equal(await c.ev(selector=>document.activeElement===document.querySelector(selector),selector),true,'图片应先获得键盘焦点');
+     await key(value,code);await c.settleAnimations('[data-moyun-modal="image-preview"]');
      const opened=await c.ev(()=>{const dialog=document.querySelector('[data-moyun-modal="image-preview"]'),close=dialog?.querySelector('button'),r=dialog?.querySelector('img').getBoundingClientRect();return{open:!!dialog,focus:document.activeElement===close,label:dialog?.getAttribute('aria-label'),height:close?.getBoundingClientRect().height,inside:r&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight};});
-     assert.equal(opened.open,true);assert.equal(opened.focus,true);assert.equal(opened.label,'图片预览');assert.ok(opened.height>=44);assert.equal(opened.inside,true);
+     assert.equal(opened.open,true,JSON.stringify(opened));assert.equal(opened.focus,true,JSON.stringify(opened));assert.equal(opened.label,'图片预览');assert.ok(opened.height>=44);assert.equal(opened.inside,true);
      await key('Tab','Tab');assert.equal(await c.ev(()=>document.activeElement===document.querySelector('[data-moyun-modal="image-preview"] button')),true);
      await shot('accessible-preview-'+kind+'-'+width);
      await key('Escape','Escape');await delay(250);

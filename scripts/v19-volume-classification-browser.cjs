@@ -19,10 +19,11 @@ module.exports=async function(c){
   const point={x:p.x,y:p.y};await c.send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});await c.send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});await c.delay(160);
  }
  async function shot(name){const r=await c.send('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));}
+ // 首次总纲生成同时给出卷纲；已有总纲的单独修改由 planning-wait 专项验证不连带卷纲。
  async function setup(dark,enabled,mode='text'){
   await ev(({raw,dark,enabled,mode})=>{
    const s=__s,id='volumes-'+Date.now();s.showNewBook=false;s.showSettings_modal=false;s.showOutlineRevisionModal=false;s.showManualPlanningRecovery=false;
-   s.books.push({id,novel:{title:'真实文本三卷重放',outline:'旧大纲哨兵',chapterCount:10,volumes:[{id:'original',number:1,title:'原卷',startChapter:1,endChapter:10,summary:'旧卷纲哨兵',handoffSummaries:{main:{content:'原交接哨兵'}}}]},chapters:[],characters:[]});s.loadBook(id);
+   s.books.push({id,novel:{title:'真实文本三卷重放',outline:'',chapterCount:10,volumes:[{id:'original',number:1,title:'原卷',startChapter:1,endChapter:10,summary:'旧卷纲哨兵',handoffSummaries:{main:{content:'原交接哨兵'}}}]},chapters:[],characters:[]});s.loadBook(id);
    s.chapterOutlines=[{id:'detail-sentinel',chapterNo:1,title:'旧章',content:'原细纲哨兵'}];s.showOutlineInMain=true;s.showDetailedOutlineInMain=false;s.outlineInput='保留第1章，继续完善故事大纲';if(s.isDark!==dark)s.toggleTheme();
    s.connectionCenter={version:3,profiles:[],defaultProfileId:'',moduleRoutes:{}};const made=s.createConnectionProfile({name:'隔离分卷重放',templateId:'openai-compatible',baseUrl:'https://classification.invalid/v1',defaultModel:enabled?'gemini-planning':'deepseek-planning',apiKey:'test-only',lastTest:{status:'ok'}});if(!made.ok)throw Error('创建模拟配置失败');s.connectionCenter.defaultProfileId=made.profile.id;
    s.settings.geminiTestInput=enabled;s.settings.preventTruncation=enabled;s.settings.outlineRequestMode='stream';s.settings.streamEnabled=true;
@@ -51,7 +52,7 @@ module.exports=async function(c){
    await check(label+' 原文→三卷候选，成功时仍可手动选择',async()=>{
     await ev(async()=>{await __s.generateOutline();await Vue.nextTick();});await c.delay(180);
     const d=await ev(()=>({rows:__s.outlineReview.volumePlan?.rows,raw:__s.outlineReview.rawOutput,outline:__s.novel.outline,volumes:__s.novel.volumes.length,calls:__classificationCalls.length,tool:!!__classificationCalls[0]?.body.tools,stream:__classificationCalls[0]?.body.stream,contract:JSON.stringify(__classificationCalls[0]?.body).includes('每卷必须独立一个对象')}));
-    assert.deepEqual(d.rows?.map(r=>[r.startChapter,r.endChapter]),ranges);assert.deepEqual(d.rows.map(r=>r.title),titles);assert.equal(d.raw,raw);assert.equal(d.outline,'旧大纲哨兵');assert.equal(d.volumes,1);assert.equal(d.calls,1);assert.equal(d.tool,enabled);assert.equal(d.stream,true);assert.equal(d.contract,true);
+    assert.deepEqual(d.rows?.map(r=>[r.startChapter,r.endChapter]),ranges);assert.deepEqual(d.rows.map(r=>r.title),titles);assert.equal(d.raw,raw);assert.equal(d.outline,'');assert.equal(d.volumes,1);assert.equal(d.calls,1);assert.equal(d.tool,enabled);assert.equal(d.stream,true);assert.equal(d.contract,true);
     d.rows.forEach((r,i)=>{assert.match(r.summary,new RegExp('第'+(i*10+10)+'章'));assert.ok(r.writingRequirement);assert.match(r.bridge,/承接上一卷/);assert.match(r.bridge,/下一卷起笔核对/);});
     const g=await geometry();assert.equal(g.modal,true);assert.equal(g.overflow,false);assert.equal(g.theme,dark?'dark':'light');assert.ok(g.left>=0&&g.right<=width+1&&g.bottom<=g.height+1&&g.buttonHeight>=44,JSON.stringify(g));await shot(label+'-automatic');
     await click('[data-outline-manual-success]');assert.equal(await ev(()=>__s.manualPlanningDraft.raw),raw);await click('[data-manual-planning-close]');assert.equal(await ev(()=>__s.novel.volumes.length),1);assert.equal(await ev(()=>!!document.querySelector('[data-outline-manual-success]')),true);
@@ -73,7 +74,7 @@ module.exports=async function(c){
    for(const sourceMode of ['text','mixed']){
    await setup(false,enabled,sourceMode);
    await check('细纲工作台'+sourceMode+'兜底也能实际创建三卷，开关'+enabled,async()=>{
-    await ev(async()=>{const s=__s;s.chapterOutlines=Array.from({length:30},(_,i)=>({id:'detail-'+i,chapterNo:i+1,title:'原章'+(i+1),content:'原细纲事实'+(i+1)}));s.showOutlineInMain=false;s.showDetailedOutlineInMain=true;s.doInput='根据现有细纲重新划分卷纲';await Vue.nextTick();});await click('[data-moyun-detailed-ai]');for(let i=0;i<100&&await ev(()=>__s.isGeneratingOutline);i++)await c.delay(60);
+    await ev(async()=>{const s=__s;s.novel.outline='现有故事总纲哨兵';s.chapterOutlines=Array.from({length:30},(_,i)=>({id:'detail-'+i,chapterNo:i+1,title:'原章'+(i+1),content:'原细纲事实'+(i+1)}));s.showOutlineInMain=false;s.showDetailedOutlineInMain=true;s.doInput='根据现有细纲重新划分卷纲';await Vue.nextTick();});await click('[data-moyun-detailed-ai]');for(let i=0;i<100&&await ev(()=>__s.isGeneratingOutline);i++)await c.delay(60);
     const d=await ev(()=>({rows:__s.outlineReview.workbenchVolumes?.rows.map(r=>[r.startChapter,r.endChapter]),raw:__s.outlineReview.rawOutput,old:__s.novel.volumes.length,calls:__classificationCalls.length}));assert.deepEqual(d.rows,ranges);assert.ok(d.raw.endsWith(raw));assert.equal(d.calls,1);assert.equal(d.old,1);await click('[data-outline-volume-accept]');await ev(()=>{const m=document.querySelector('[data-moyun-modal="confirm"]');[...m.querySelectorAll('button')].find(b=>b.textContent.includes('确认并应用')).click();});await c.delay(250);
     assert.deepEqual(await ev(()=>__s.novel.volumes.map(r=>[r.startChapter,r.endChapter])),ranges);assert.deepEqual(await ev(()=>__s.chapterOutlines.map(r=>r.content)),Array.from({length:30},(_,i)=>'原细纲事实'+(i+1)));return{ranges:d.rows,calls:d.calls,detailCount:30};
    });
@@ -82,7 +83,7 @@ module.exports=async function(c){
    await check('JSON优先，开关'+enabled,async()=>{await ev(async()=>{await __s.generateOutline();});const d=await ev(()=>({ranges:__s.outlineReview.volumePlan?.rows.map(r=>[r.startChapter,r.endChapter]),calls:__classificationCalls.length,raw:__s.outlineReview.rawOutput}));assert.deepEqual(d.ranges,ranges);assert.equal(d.calls,1);assert.match(d.raw,/"volumes"/);return{ranges:d.ranges,calls:d.calls};});
    await check('自动成功改用手选，旧自动候选不能覆盖，开关'+enabled,async()=>{
     await click('[data-outline-manual-success]');await ev(()=>{const s=__s;Object.assign(s.manualPlanningDraft.editor,{target:'volume',targetId:'original',title:'手动指定卷',startChapter:1,endChapter:10,mode:'replace'});const el=document.querySelector('[data-manual-planning-raw]'),text='第一卷结构化候选',start=el.value.indexOf(text);el.focus();el.setSelectionRange(start,start+text.length);el.dispatchEvent(new Event('select',{bubbles:true}));});await click('[data-manual-planning-fill]');assert.equal(await ev(()=>__s.manualPlanningDraft.editor.text),'第一卷结构化候选');await click('[data-manual-planning-add]');await click('[data-manual-planning-preview]');await click('[data-manual-planning-apply]');for(let i=0;i<100&&await ev(()=>__s.manualPlanningBusy);i++)await c.delay(30);
-    const d=await ev(()=>({title:__s.novel.volumes[0].title,count:__s.novel.volumes.length,outline:__s.novel.outline,detail:__s.chapterOutlines[0].content,auto:!!__s.outlineReview.volumePlan,calls:__classificationCalls.length}));assert.equal(d.title,'手动指定卷');assert.equal(d.count,1);assert.equal(d.outline,'旧大纲哨兵');assert.equal(d.detail,'原细纲哨兵');assert.equal(d.auto,false);assert.equal(d.calls,1);return d;
+    const d=await ev(()=>({title:__s.novel.volumes[0].title,count:__s.novel.volumes.length,outline:__s.novel.outline,detail:__s.chapterOutlines[0].content,auto:!!__s.outlineReview.volumePlan,calls:__classificationCalls.length}));assert.equal(d.title,'手动指定卷');assert.equal(d.count,1);assert.equal(d.outline,'');assert.equal(d.detail,'原细纲哨兵');assert.equal(d.auto,false);assert.equal(d.calls,1);return d;
    });
    for(const mode of ['broken','broken-json']){
     await setup(false,enabled,mode);

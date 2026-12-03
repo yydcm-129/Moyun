@@ -42,17 +42,13 @@ module.exports=async function(c,check){
   });
   assert.equal(d.failed.calls,1);assert.equal(d.failed.rows,0);assert.ok(d.failed.error);assert.equal(d.automatic,1);assert.equal(d.retried,1);assert.equal(d.stopped,0);assert.equal(d.changed,0);assert.equal(d.busy,false);return d;
  });
- await check('记忆换向量模型：召回不混用旧索引，手动重建坏向量',async()=>{
+ await check('修改旧向量模型不启动索引或召回，旧向量与基础记忆保留',async()=>{
   const d=await c.ev(async()=>{
-   __s.cancelMemoryWork();__s.memoryLibrary.settings.enabled=true;__s.memoryLibrary.settings.autoSummarize=true;__s.memoryLibrary.settings.mode='enhanced';__s.settings.memoryEmbeddingModel='v18-vector-next';
-   const context=__s.visibleChapters,activeChapterIds=new Set(context.map(chapter=>String(chapter.id))),activeBlocks=()=>__s.memoryLibrary.blocks.filter(block=>activeChapterIds.has(block.chapterId)&&block.branchId===String(__s.activeBranchId)),first=activeBlocks()[0];if(first)first.vector={data:'broken',dims:10};
-   const messages=await __s.appendEnhancedMemoryRecall([{role:'user',content:'铜钥匙'}],__s.visibleChapters,'铜钥匙',new AbortController().signal);
-   const recall=messages.find(message=>message?._moyunContextSlot==='history'),recalled=!!recall?.content.includes('【相关事实参考');
-   const staleModels=[...new Set(activeBlocks().map(block=>block.vectorModel))],badVectorKept=activeBlocks().some(block=>block.vector?.data==='broken');
-   await __s.runMemoryBackfill();
-   const indexed=activeBlocks(),models=[...new Set(indexed.map(block=>block.vectorModel))],blockCount=indexed.length,vectorCount=indexed.filter(block=>block.vector&&block.vectorModel===models[0]).length;
-   __s.cancelMemoryWork();return{staleModels,badVectorKept,recalled,models,blockCount,vectorCount};
-  });assert.ok(d.staleModels.some(model=>!model.includes('v18-vector-next')));assert.equal(d.badVectorKept,true);assert.equal(d.recalled,true);assert.equal(d.models.length,1);assert.ok(d.models[0].includes('v18-vector-next'));assert.equal(d.vectorCount,d.blockCount);return d;
+   __s.cancelMemoryWork();__s.memoryLibrary.settings.enabled=true;__s.memoryLibrary.settings.autoSummarize=false;__s.memoryLibrary.settings.mode='enhanced';__s.settings.memoryEmbeddingModel='v18-vector-next';
+   __s.memoryLibrary.blocks.push({id:'legacy-block',chapterId:__s.visibleChapters[0].id,branchId:'main',kind:'parent',text:'旧向量资料',vectorModel:'v18-old-vector',vector:{data:'broken',dims:10}});
+   const before=JSON.stringify(__s.memoryLibrary.blocks),start=__wire.length,messages=[{role:'user',content:'铜钥匙'}];const returned=await __s.appendEnhancedMemoryRecall(messages,__s.visibleChapters,'铜钥匙',new AbortController().signal);await __s.runMemoryBackfill();
+   return{requests:__wire.length-start,unchanged:before===JSON.stringify(__s.memoryLibrary.blocks),inputUnchanged:returned===messages,recall:__s.memoryLastRecall.length,valid:__s.getValidMemoryRows().length,chapters:__s.visibleChapters.length};
+  });assert.equal(d.requests,0);assert.equal(d.unchanged,true);assert.equal(d.inputUnchanged,true);assert.equal(d.recall,0);assert.equal(d.valid,d.chapters);return d;
  });
  await check('字数输入边界：空值、非数字和越界不覆盖原值，固定选项可恢复',async()=>{
   const d=await c.ev(()=>{
@@ -63,16 +59,16 @@ module.exports=async function(c,check){
   });assert.ok(d.results.every(r=>r.value===d.prior && r.editing));assert.equal(d.fixed,1500);return d;
  });
  await check('后卷真实写作：携带上一卷交接和本卷边界，自动记忆与自定义字数进入请求',async()=>{
-  await c.ev(async()=>{__s.cancelMemoryWork();__s.activeBranchId='main';__s.chapters=__s.chapters.slice(0,2);await __s.generateVolumeHandoff(2,{force:true,overwriteEdited:true});__s.settings.geminiTestInput=true;__s.wordCountTarget=300.5;__s.nextChapterPrompt='V18_VOLUME_NEXT：按约定到东门，核对钥匙归属。';__s.startGeneration();});
+  await c.ev(async()=>{__s.cancelMemoryWork();__s.activeBranchId='main';__s.memoryLibrary.settings.autoSummarize=true;__s.chapters=__s.chapters.slice(0,2);await __s.generateVolumeHandoff(2,{force:true,overwriteEdited:true});__s.settings.geminiTestInput=true;__s.wordCountTarget=300.5;__s.nextChapterPrompt='V18_VOLUME_NEXT：按约定到东门，核对钥匙归属。';__s.startGeneration();});
   for(let i=0;i<150;i++){if(!await c.ev(()=>__s.isGenerating))break;await delay(80);}await delay(800);
   const d=await c.ev(()=>({count:__s.chapters.length,rows:__s.getValidMemoryRows().length,handoffRows:__s.summaries.filter(item=>item.kind==='volume-handoff').length,wire:__wire.filter(r=>!r.url.includes('embeddings') && JSON.stringify(r.body).includes('V18_VOLUME_NEXT') && !JSON.stringify(r.body).includes('逐章记忆整理器')).at(-1),usage:__s.lastWritingUsage}));
-  assert.equal(d.count,3);assert.ok(d.handoffRows>=1);const text=JSON.stringify(d.wire.body);assert.ok(text.includes('上一卷交接'));assert.ok(text.includes('下一卷起笔核对'));assert.ok(text.includes('V18_HANDOFF_FACT'));assert.ok(text.includes('实际卷纲修正'));assert.ok(text.includes('铜钥匙在阿雪手中'));assert.ok(text.includes('【相关事实参考｜按相关度排列'));assert.ok(text.includes('300.5字'));assert.ok(d.rows>=3);return{count:d.count,recorded:d.rows,handoffRows:d.handoffRows,usage:d.usage};
+  assert.equal(d.count,3);assert.ok(d.handoffRows>=1);const text=JSON.stringify(d.wire.body);assert.ok(text.includes('上一卷交接'));assert.ok(text.includes('下一卷起笔核对'));assert.ok(text.includes('V18_HANDOFF_FACT'));assert.ok(text.includes('实际卷纲修正'));assert.ok(text.includes('铜钥匙在阿雪手中'));assert.ok(!text.includes('【相关事实参考｜按相关度排列'));assert.ok(text.includes('300.5字'));assert.ok(d.rows>=3);return{count:d.count,recorded:d.rows,handoffRows:d.handoffRows,usage:d.usage};
  });
- await check('中断续写：旧稿保留，增强记忆与原输入接入，保存后自动记录',async()=>{
+ await check('中断续写：旧稿保留，基础前文与原输入接入，保存后自动记录',async()=>{
   await c.ev(()=>{__s.cancelMemoryWork();__s.settings.geminiTestInput=false;__s.nextChapterPrompt='V18_CONTINUE：阿雪仍持钥匙，等待林舟。';__s.interruptedContent='阿雪握紧铜钥匙，停在东门的树下。她听见脚步声，抬头等待林舟。';__s.isInterrupted=true;__s.interruptedIssue=null;__s.interruptedCanContinue=true;__s.continueGeneration();});
   for(let i=0;i<150;i++){if(!await c.ev(()=>__s.isGenerating))break;await delay(80);}await delay(800);
   const d=await c.ev(()=>({last:__s.chapters.at(-1),wire:__wire.filter(r=>!r.url.includes('embeddings') && JSON.stringify(r.body).includes('V18_CONTINUE') && !JSON.stringify(r.body).includes('逐章记忆整理器')).at(-1),valid:__s.getValidMemoryRows().map(m=>m.chapterId),interrupted:__s.isInterrupted,usage:__s.lastWritingUsage}));
-  assert.ok(d.last.memoryUserInput.includes('V18_CONTINUE'));assert.ok(d.last.content.includes('停在东门的树下'));assert.ok(JSON.stringify(d.wire.body).includes('【相关事实参考｜按相关度排列'));assert.ok(d.valid.includes(d.last.id));assert.equal(d.interrupted,false);assert.equal(d.usage.prompt,240);return{chapterId:d.last.id,recorded:true,volumeHandoffIncluded:true,usage:d.usage};
+  assert.ok(d.last.memoryUserInput.includes('V18_CONTINUE'));assert.ok(d.last.content.includes('停在东门的树下'));assert.ok(!JSON.stringify(d.wire.body).includes('【相关事实参考｜按相关度排列'));assert.ok(d.valid.includes(d.last.id));assert.equal(d.interrupted,false);assert.equal(d.usage.prompt,240);return{chapterId:d.last.id,recorded:true,volumeHandoffIncluded:true,usage:d.usage};
  });
  await check('书籍导入：记忆随追加章节重映射、重复导入不叠加、全局模型连接不被改号',async()=>{
   const d=await c.ev(async()=>{

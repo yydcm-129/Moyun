@@ -19,7 +19,7 @@ async function main(){
  async function check(name,fn){try{const data=await fn();results.push({name,ok:true,data});console.log('PASS',name,JSON.stringify(data||''));}catch(error){results.push({name,ok:false,error:String(error)});throw error;}}
  try{
   for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:'+cdp+'/json/version')).ok)break;}catch{}await delay(100);}
-  c=await require('./v16-r2-browser-session.cjs').connect(cdp,base);await c.navigate();
+  c=await require('./v16-r2-browser-session.cjs').connect(cdp,base);await c.send('Emulation.setFocusEmulationEnabled',{enabled:true});await c.send('Page.bringToFront');await c.navigate();
   // CDP 直接返回 Vue Proxy 会丢字段，先在页面内序列化再读取。
   c.ev=async(fn,...args)=>{
    const r=await c.send('Runtime.evaluate',{expression:'(async()=>JSON.stringify(await ('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')))()',returnByValue:true,awaitPromise:true});

@@ -4,7 +4,7 @@ const src=fs.readFileSync(require('node:path').join(__dirname,'../source/moyun.s
 function fn(name){const start=src.search(new RegExp('    (?:async )?function '+name+'[(]'));assert.ok(start>=0,name);return src.slice(start,src.indexOf(String.fromCharCode(10)+'    }',start)+6);}
 function harness(){
  const ref=value=>({value}),novel=ref({outline:'总纲原文',volumes:[{id:'v1',title:'旧卷',startChapter:1,endChapter:2,summary:'旧计划',handoffSummaries:{main:{content:'最新交接',actualOutline:'实际修正'}}}]}),calls=[];let id=0;
- const c={novel,novelVolumes:{get value(){return novel.value.volumes;}},chapterOutlines:ref([{title:'一',content:'细纲一'},{title:'二',content:'细纲二尾哨兵'}]),visibleChapters:ref([]),activeBranchId:ref('main'),currentBookId:ref('b'),isGeneratingOutline:ref(false),isGeneratingDO:ref(false),outlineAiEditingIdx:ref(-1),outlineAbortController:ref(null),outlineStreamPreview:ref(''),outlineStreamError:ref(''),outlineStreamDockCollapsed:ref(false),outlineStreamWorkbench:ref('outline'),showOutlineInMain:ref(false),showOutlineRevisionModal:ref(false),showDetailedOutlineInMain:ref(true),outlineReview:ref({revisions:[]}),reverseOutlineState:ref({status:'idle'}),
+ const c={isUnfinishedModeActive:()=>novel.value.unfinishedMode===true,novel,novelVolumes:{get value(){return novel.value.volumes;}},chapterOutlines:ref([{title:'一',content:'细纲一'},{title:'二',content:'细纲二尾哨兵'}]),visibleChapters:ref([]),activeBranchId:ref('main'),currentBookId:ref('b'),isGeneratingOutline:ref(false),isGeneratingDO:ref(false),outlineAiEditingIdx:ref(-1),outlineAbortController:ref(null),outlineStreamPreview:ref(''),outlineStreamError:ref(''),outlineStreamDockCollapsed:ref(false),outlineStreamWorkbench:ref('outline'),showOutlineInMain:ref(false),showOutlineRevisionModal:ref(false),showDetailedOutlineInMain:ref(true),outlineReview:ref({revisions:[]}),reverseOutlineState:ref({status:'idle'}),
  requireModuleRequest:()=>({ok:true,model:'outline-model'}),getLatestOutlineTextForAi:()=>novel.value.outline,getVolumeHandoff:v=>v.handoffSummaries.main,fetchAdapterCompletion:async(r,m)=>{calls.push({r,m});return {text:JSON.stringify({volumes:[{number:1,title:'新卷一',startChapter:1,endChapter:1,summary:'新计划'},{number:2,title:'新卷二',startChapter:2,endChapter:2,summary:'末卷',handoff:{content:'新交接',actualOutline:'新修正'}}]})};},getAdapterCompletionText:r=>r.text,parseAiStructuredJson:JSON.parse,showToast:()=>{},AbortController,uid:()=>String(++id),deepClone:structuredClone,createReviewState:()=>({revisions:[]}),persistReviewStates:()=>{},normalizeNovelVolumes:r=>structuredClone(r),saveVolumeHandoffEdit:(v,b,h)=>{novel.value.volumes.find(x=>x.id===v.id).handoffSummaries[b]=h;},markVolumePlanStale:()=>{},applyRevisions:()=>{throw Error('卷纲审阅不能改总纲');}};
  Object.defineProperty(c,'outlineRevisions',{value:{get value(){return c.outlineReview.value.revisions;}}});vm.createContext(c);vm.runInContext(['isVolumeWorkbenchRequest','parseWorkbenchCount','getWorkbenchChapterScope','buildWorkbenchPlanningContext','validateVolumeRanges','planWorkbenchVolumes','getWorkbenchDetailsKey','getWorkbenchVolumesKey','checkRevisionsComplete'].map(fn).join('\n').replaceAll('}\\n    ','}\n    '),c);return {c,calls,novel};
 }
@@ -14,8 +14,8 @@ test('细纲批量输入也走卷纲候选审阅，提示明确普通修改范�
  const batch=src.slice(src.indexOf('function requestDetailedOutlineGeneration'),src.indexOf('async function aiRewriteChapterOutline'));
  assert.match(batch,/isVolumeWorkbenchRequest\(doInput\.value\)/);
  const single=src.slice(src.indexOf('async function aiRewriteChapterOutline'),src.indexOf('function retryFailedDetailedOutline'));
- assert.match(single,/isVolumeWorkbenchRequest\(chapterOutlines\.value\[ci\]\?\.aiInput\)/);
- assert.match(src,/普通修改只作用于第\{\{ ci\+1 \}\}章；包含卷纲\/分卷要求时读取全书并先审阅候选/);
+ assert.doesNotMatch(single,/return planWorkbenchVolumes/);
+ assert.ok(src.includes("此处只修改第{{ ci+1 }}章细纲"));
 });
 test('大纲/细纲没有正文时仍按文本章号推断卷纲范围',()=>{
  const {c}=harness();

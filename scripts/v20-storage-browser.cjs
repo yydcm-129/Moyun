@@ -40,6 +40,7 @@ async function main(){
     edge=spawn(edgePath,['--headless=new','--remote-debugging-port='+cdp,'--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','about:blank'],{stdio:'ignore',windowsHide:true});
     for(let i=0;i<100;i++){try{if((await fetch('http://127.0.0.1:'+cdp+'/json/version')).ok)break;}catch{}await delay(100);}
     c=await require('./v16-r2-browser-session.cjs').connect(cdp,base);report.environment.browser=await c.send('Browser.getVersion');
+    await c.send('Emulation.setFocusEmulationEnabled',{enabled:true});await c.send('Page.bringToFront');
     await c.send('Page.addScriptToEvaluateOnNewDocument',{source:'('+instrument.toString()+')();'});
     await c.send('Emulation.setDeviceMetricsOverride',{width:1280,height:800,deviceScaleFactor:1,mobile:false});
     await c.navigate();await installRuntimeProbe(c);
@@ -65,10 +66,10 @@ async function main(){
     const inputs=[];
     for(const viewport of [{width:1280,height:800,mobile:false,touch:false},{width:390,height:844,mobile:true,touch:true},{width:320,height:740,mobile:true,touch:true},{width:1024,height:1366,mobile:false,touch:true}]){
       await c.send('Emulation.setDeviceMetricsOverride',{width:viewport.width,height:viewport.height,mobile:viewport.mobile,deviceScaleFactor:1});await c.send('Emulation.setTouchEmulationEnabled',{enabled:viewport.touch,maxTouchPoints:viewport.touch?5:1});
-      await c.ev(()=>{__s.showSettings_modal=false;__s.chapters.forEach(ch=>ch.isExpanded=false);__s.startChapterEdit(0);__s.chapters[0].isExpanded=true;});await delay(100);
+      const editorOpenMs=await c.ev(async()=>{const t=performance.now();__s.showSettings_modal=false;__s.chapters.forEach(ch=>ch.isExpanded=false);__s.startChapterEdit(0);__s.chapters[0].isExpanded=true;await Vue.nextTick();await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return performance.now()-t;});
       const timings=[];for(let i=0;i<samples;i++)timings.push(await c.ev(async()=>{const el=document.querySelector('#chapter-0 textarea');if(!el)throw Error('Chapter textarea not found');const t=performance.now();el.value+='字';el.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return performance.now()-t;}));
       const geom=await c.ev(()=>({viewport:{width:innerWidth,height:innerHeight},overflow:document.documentElement.scrollWidth>innerWidth+1,input:!!document.querySelector('#chapter-0 textarea'),longTaskCount:__probe.longTasks.length}));
-      report.viewports.push({...viewport,inputToDisplay:stats(timings),...geom});if(viewport.width===1280)inputs.push(...timings);
+      report.viewports.push({...viewport,editorOpenMs,inputToDisplay:stats(timings),...geom});if(viewport.width===1280)inputs.push(...timings);
       await c.ev(()=>{__s.saveChapterEdit(0);});await c.ev(async()=>await __s.saveDataNow('v20 input settle'));
     }report.metrics.desktopInputToDisplay=stats(inputs);
     assert('desktop input P95 is at most 100ms',report.metrics.desktopInputToDisplay.p95<=100,report.metrics.desktopInputToDisplay);

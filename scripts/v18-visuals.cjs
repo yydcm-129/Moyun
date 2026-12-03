@@ -4,7 +4,7 @@ module.exports=async function(c,check,shot){
  const delay=ms=>new Promise(r=>setTimeout(r,ms));
  for(const width of [1366,390]){
   await c.send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<768});
-  await c.ev(()=>{__s.mobileSidebarOpen=false;__s.showStoryBibleWorkbench=false;__s.showCharacterWorkbench=false;__s.activeSettingsTab='auxiliary';__s.showSettings_modal=true;});await delay(300);
+  await c.ev(()=>{__s.mobileSidebarOpen=false;__s.showStoryBibleWorkbench=false;__s.showCharacterWorkbench=false;__s.activeSettingsTab='auxiliary';__s.showSettings_modal=true;});await c.settleAnimations('[data-moyun-modal="settings"]');
   for(const [kind,prior,setting]of [['gemini','保存后续重生成请求快照','geminiTestInput'],['token','显示思维链','showTokenUsage']]){
    const selector=kind==='gemini'?'[data-settings-gemini-input]':'[data-settings-token-usage]';
    await check('设置开关位置与点击 '+kind+' '+width,async()=>{
@@ -12,7 +12,7 @@ module.exports=async function(c,check,shot){
     assert.ok(d.previous.includes(prior),JSON.stringify(d));if(kind==='gemini')assert.ok(d.beforePrevious.includes('截断设置'));assert.equal(d.after,!d.before);assert.equal(d.restored,d.before);assert.ok(d.width>=36&&d.width<=52&&d.height>=20&&d.height<=30);assert.ok(d.hitHeight>=43.5,JSON.stringify(d));assert.ok(d.left>=0&&d.right<=d.viewport);assert.equal(d.overflow,false);return d;
    });await delay(80);await shot('settings-'+kind+'-'+width);
   }
-  await c.ev(()=>{__s.showSettings_modal=false;__s.modPacks=[];__s.structuredCharacters=[{id:'v18-geometry',name:'',desc:'',profileLevel:'core',profile:{},relationships:[],chapterLinks:{chapterIds:[],outlineIds:[]}}];__s.openCharacterWorkbench('v18-geometry');});await delay(200);
+  await c.ev(()=>{__s.showSettings_modal=false;__s.modPacks=[];__s.structuredCharacters=[{id:'v18-geometry',name:'',desc:'',profileLevel:'core',profile:{},relationships:[],chapterLinks:{chapterIds:[],outlineIds:[]}}];__s.openCharacterWorkbench('v18-geometry');});await c.settleAnimations('[data-moyun-workbench="character"]');
   for(const long of [false,true]){
    if(long){await c.ev(()=>{const ch=__s.selectedWorkbenchCharacter;ch.name='W'.repeat(800);ch.desc='Z'.repeat(4000);ch.profile.currentState='Q'.repeat(4000);});await delay(100);}
    await check('无MOD角色卡几何 '+(long?'超长文本':'空白角色')+' '+width,async()=>{

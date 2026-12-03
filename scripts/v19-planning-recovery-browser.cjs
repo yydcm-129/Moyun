@@ -45,14 +45,14 @@ module.exports=async function(c){
     await configure(native,enabled);
     await ev(dark=>{
      const s=__s,id='planning-'+Date.now();s.showSettings_modal=false;s.showNewBook=false;s.showBranchPanel=false;s.showOutlineRevisionModal=false;s.outlineReview={revisions:[]};
-     s.books.push({id,title:'通用规划验收',novel:{title:'通用规划验收',outline:'正式大纲哨兵',chapterCount:30,volumes:[{id:'v1',title:'原卷哨兵',startChapter:1,endChapter:30,summary:'原卷纲哨兵'}]},chapters:[],characters:[]});s.loadBook(id);s.chapterOutlines=[{id:'detail-sentinel',chapterNo:1,title:'旧章',content:'正式细纲哨兵'}];
+     s.books.push({id,title:'通用规划验收',novel:{title:'通用规划验收',outline:'',chapterCount:30,volumes:[{id:'v1',title:'原卷哨兵',startChapter:1,endChapter:30,summary:'原卷纲哨兵'}]},chapters:[],characters:[]});s.loadBook(id);s.chapterOutlines=[{id:'detail-sentinel',chapterNo:1,title:'旧章',content:'正式细纲哨兵'}];
      if(s.isDark!==dark)s.toggleTheme();s.outlineInput='补充主角寻找线索的过程，保持30章';s.showOutlineInMain=true;s.showDetailedOutlineInMain=false;window.__planningMode='complete';__planningCalls=[];
     },dark);
     await check(label+' '+(native?'Gemini原样例':'DeepSeek形态嵌套JSON')+' 进入审阅',async()=>{
-     await ev(async()=>{await __s.generateOutline();await Vue.nextTick();});await c.delay(350);
+     await ev(async()=>{await __s.generateOutline();await Vue.nextTick();});await c.settleAnimations('[data-moyun-modal="outline-revision"]');
      const d=await ev(()=>{const s=__s,modal=document.querySelector('[data-moyun-modal="outline-revision"]'),r=modal?.querySelector('[data-moyun-modal-panel]')?.getBoundingClientRect();return{modal:!!modal,candidate:s.outlineReview.afterText,volumes:s.outlineReview.volumePlan?.rows.length,outline:s.novel.outline,details:s.chapterOutlines.map(x=>x.content),panel:{left:r?.left,right:r?.right,top:r?.top,bottom:r?.bottom},viewport:[innerWidth,innerHeight],overflow:document.documentElement.scrollWidth>innerWidth+1,requests:__planningCalls.map(x=>({native:x.native,tool:x.tool,stream:x.stream}))};});
      assert.equal(await ev(()=>document.documentElement.dataset.theme),dark?'dark':'light');
-     assert.equal(d.modal,true);assert.equal(d.volumes,6);assert.match(d.candidate,/荒原血蜕/);assert.match(d.candidate,/第30章/);assert.equal(d.outline,'正式大纲哨兵');assert.deepEqual(d.details,['正式细纲哨兵']);assert.equal(d.overflow,false);assert.ok(d.panel.left>=0&&d.panel.right<=width+1&&d.panel.bottom<=d.viewport[1]+1,JSON.stringify(d.panel));assert.equal(d.requests[0].stream,true);assert.equal(d.requests[0].tool,native&&enabled);
+     assert.equal(d.modal,true);assert.equal(d.volumes,6);assert.match(d.candidate,/荒原血蜕/);assert.match(d.candidate,/第30章/);assert.equal(d.outline,'');assert.deepEqual(d.details,['正式细纲哨兵']);assert.equal(d.overflow,false);assert.ok(d.panel.left>=0&&d.panel.right<=width+1&&d.panel.bottom<=d.viewport[1]+1,JSON.stringify(d.panel));assert.equal(d.requests[0].stream,true);assert.equal(d.requests[0].tool,native&&enabled);
      await screenshot(label+'-'+(native?'gemini':'nested'));return{...d,candidate:d.candidate.slice(0,65)};
     });
     await ev(()=>{__s.rejectAllRevisions();});
@@ -67,7 +67,7 @@ module.exports=async function(c){
       await ev(async()=>{__s.stopOutlineRun();await __planningRun;await Vue.nextTick();});
      }else await ev(async()=>{await __s.generateOutline();await Vue.nextTick();});
      const d=await ev(()=>({mode:__planningMode,raw:__s.outlineReview.volumeOutputRaw,error:__s.outlineReview.volumeOutputError,modal:!!document.querySelector('[data-moyun-modal="outline-revision"]'),outline:__s.novel.outline,detail:__s.chapterOutlines[0]?.content,apply:!!document.querySelector('[data-outline-volume-accept]')}));
-     assert.equal(d.modal,true);assert.ok(d.raw.length>50);assert.match(d.raw,/荒原血蜕/);assert.equal(d.outline,'正式大纲哨兵');assert.equal(d.detail,'正式细纲哨兵');assert.equal(d.apply,false);rows.push({...d,raw:d.raw.slice(0,65)});
+     assert.equal(d.modal,true);assert.ok(d.raw.length>50);assert.match(d.raw,/荒原血蜕/);assert.equal(d.outline,'');assert.equal(d.detail,'正式细纲哨兵');assert.equal(d.apply,false);rows.push({...d,raw:d.raw.slice(0,65)});
      await ev(()=>__s.rejectOutlineVolumePlanningFailure());
     }return rows;
    });

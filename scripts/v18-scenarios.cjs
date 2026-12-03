@@ -16,8 +16,8 @@ module.exports=async function(c,check,shot){
    }
    const text=JSON.stringify(body);
    let output='接口测试正文';
-   const no=Number((text.match(/唯一总结目标｜第 (\d+) 章/) || [])[1]);
-   if(no)output='记忆'+no+'：林舟在旧仓库将铜钥匙交给阿雪，约定次日到东门，守门人尚不知情。';
+   const target=(body.messages||[]).filter(m=>m.role==='user').map(m=>m.content).join('\n'),match=target.match(/第(\d+)日|CHAPTER_BODY_(\d+)/),no=Number(match?.[1]||match?.[2]||1);
+   if(text.includes('你是小说正文的逐章记忆整理器'))output='记忆'+no+'：林舟在旧仓库将铜钥匙交给阿雪，约定次日到东门，守门人尚不知情。';
    else if(text.includes('长期记忆压缩器'))output='合并记忆：林舟将铜钥匙交给阿雪，双方约定次日东门见面，守门人仍不知情；需继续核对钥匙归属与承诺。';
    else if(text.includes('你是小说卷末交接整理器'))output='【上一卷正文总结】\nV18_HANDOFF_FACT：铜钥匙在阿雪手中，双方约定次日东门见面，守门人仍不知情。\n【实际卷纲修正】\n已核对钥匙归属，约定尚待落实。';
    else if(text.includes('你是专业网文策划。'))output='【卷纲更新】\n第1卷｜卷名：归来｜章节 1-2｜框架摘要：归还铜钥匙\n承接上一卷：'+('开局条件已经核对。'.repeat(100))+'\n本卷推进与收束：'+('阿雪接收钥匙，东门之约尚待履行。'.repeat(100))+'\n下一卷起笔核对：次日东门相见，守门人仍不知情。\n第1章：归还钥匙\n第2章：约定见面\n第2卷｜卷名：赴约｜章节 3-4｜框架摘要：承接东门之约\n承接上一卷：铜钥匙在阿雪手中，双方约定次日东门见面。\n本卷推进与收束：核对约定执行与人物状态。\n下一卷起笔核对：只交接已发生事实。\n第3章：东门会面\n第4章：核对承诺\n## 核心卖点\n铜钥匙与秘密知情边界。';
@@ -77,22 +77,22 @@ module.exports=async function(c,check,shot){
    return{samples,usage:JSON.parse(JSON.stringify(__s.lastWritingUsage))};
   });assert.equal(d.samples[0].prompt,0);assert.equal(d.samples[0].cached,0);assert.equal(d.samples[1].prompt,120);assert.equal(d.samples[1].completion,null);assert.equal(d.samples[2].cached,100);assert.equal(d.usage.prompt,240);assert.equal(d.usage.completion,160);assert.equal(d.usage.cached,80);return d;
  });
- await check('记忆：历史章补录、并发、增强向量与旧记忆合并保留源细节',async()=>{
+ await check('记忆：31章基础补录只请求正文，无新向量与合并',async()=>{
   const d=await c.ev(async()=>{
    __s.cancelMemoryWork();__s.settings.memoryEmbeddingModel='v18-vector';__s.memoryLibrary=__s.normalizeMemoryLibrary({settings:{enabled:false,mode:'enhanced',classicConcurrency:5}});
    __s.chapters=Array.from({length:31},(_,i)=>({id:'memory-'+(i+1),branchId:'main',title:'旧仓库'+(i+1),content:'第'+(i+1)+'日，林舟把铜钥匙交给阿雪，约定次日到东门。守门人不知道此事。',memoryUserInput:i?'第'+(i+1)+'日继续约定':'',summary:'短摘要',versions:[]}));
    __s.activeBranchId='main';await Vue.nextTick();__s.memoryLibrary=__s.normalizeMemoryLibrary({settings:{enabled:false,mode:'enhanced',classicConcurrency:5}});await Vue.nextTick();await __s.runMemoryBackfill();
    return{progress:__s.memoryProgress,total:__s.memoryLibrary.memories.length,blockCount:__s.memoryLibrary.blocks.length,vectors:__s.memoryLibrary.blocks.filter(m=>m.vector).length,groups:__s.memoryLibrary.groups,valid:__s.getValidMemoryRows().length,visible:__s.visibleChapters.length,branch:__s.activeBranchId,busy:__s.isGenerating,memoryBusy:__s.memoryProgress.busy,failures:Object.keys(__s.memoryFailures),requests:__wire.filter(r=>r.url.includes('v18.invalid')&&!r.url.includes('embeddings')).length};
-  });assert.equal(d.progress.error,'');assert.equal(d.total,31);assert.ok(d.blockCount>31);assert.equal(d.vectors,d.blockCount);assert.equal(d.groups.length,1);assert.equal(d.groups[0].sourceMemories.length,5);assert.equal(d.valid,31);return{total:d.total,blocks:d.blockCount,vectors:d.vectors,groups:d.groups.length,originals:d.groups[0].sourceMemories.length};
+  });assert.equal(d.progress.error,'');assert.equal(d.total,31);assert.equal(d.blockCount,0);assert.equal(d.vectors,0);assert.equal(d.groups.length,0);assert.equal(d.valid,31);return{total:d.total,blocks:d.blockCount,vectors:d.vectors,groups:d.groups.length};
  });
- await check('记忆：旧章替换总结、最新原文保留、召回最多10条按相关度排序并注入历史上下文',async()=>{
+ await check('记忆：旧章已有记忆补足，最新原文保留，增强入口原样返回',async()=>{
   const d=await c.ev(async()=>{
-   __s.memoryLibrary.settings.enabled=true;__s.memoryLibrary.settings.autoSummarize=true;
+   __s.memoryLibrary.settings.enabled=true;__s.memoryLibrary.settings.autoSummarize=false;
    const history=__s.buildMemoryHistory(__s.visibleChapters);
    const messages=await __s.appendEnhancedMemoryRecall([{role:'user',content:'铜钥匙在哪里？'}],__s.visibleChapters,'铜钥匙在哪里？',new AbortController().signal);
    const recallMessage=messages.find(message=>message?._moyunContextSlot==='history'),ranked=__s.memoryLastRecall.map(hit=>hit.score);
    const result={history,messages,recallText:recallMessage?.content||'',hits:(recallMessage?.content.match(/【第\d+章 /g)||[]).length,ranked,queryPreserved:messages.some(message=>message?.content==='铜钥匙在哪里？')};__s.cancelMemoryWork();return result;
-  });assert.ok(d.history.text.includes('【合并记忆'));assert.ok(d.history.text.includes('记忆6'));assert.ok(d.history.text.includes('第31日'));assert.equal(d.hits,10);assert.ok(d.recallText.startsWith('\n\n【相关事实参考｜按相关度排列'));assert.equal(d.queryPreserved,true);assert.equal(d.ranked.length,10);for(let i=1;i<d.ranked.length;i++)assert.ok(d.ranked[i-1]>=d.ranked[i],JSON.stringify(d.ranked));return{hits:d.hits,summary:d.history.hasSummaryContext,relevanceOrdered:true,historySlot:true};
+  });assert.ok(d.history.text.includes('记忆1'));assert.ok(d.history.text.includes('记忆6'));assert.ok(d.history.text.includes('第31日'));assert.equal(d.hits,0);assert.equal(d.recallText,'');assert.equal(d.queryPreserved,true);assert.equal(d.ranked.length,0);assert.deepEqual(d.messages,[{role:'user',content:'铜钥匙在哪里？'}]);return{hits:d.hits,summary:d.history.hasSummaryContext,enhancedDisabled:true};
  });
  await check('记忆：正文重写立即失效、停用回退原文、支线隔离',async()=>{
   const d=await c.ev(()=>{

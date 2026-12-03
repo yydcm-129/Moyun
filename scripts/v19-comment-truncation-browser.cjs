@@ -44,6 +44,8 @@ module.exports=async function(c){
   for(const width of [1280,1024,768,360,320])for(const dark of [false,true]){
    const height=width===1024?1366:width>=768?800:740;await c.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<768});await c.send('Emulation.setTouchEmulationEnabled',{enabled:width<=1024});
    await c.ev(async dark=>{if(__s.isDark!==dark)__s.toggleTheme();__s.showSettings_modal=true;__s.activeSettingsTab='auxiliary';__s.settings.enableReviewer=true;__s.settings.commentCount=0;await Vue.nextTick();},dark);await c.delay(650);
+   // 等实际入场动画完成再测44px；繁忙帧可能在固定延时之后才开始绘制。
+   await c.settleAnimations('[data-moyun-modal="settings"]');
    for(const target of ['auto-comment','generation-truncation'])await check(width+' '+(dark?'暗':'亮')+' '+target+' 点击和布局',async()=>{
     const d=await c.ev(async target=>{const el=document.getElementById('settings-search-'+target);el.scrollIntoView({block:'center',behavior:'instant'});await new Promise(r=>setTimeout(r,100));const button=el.querySelector('button[role=switch]'),r=button.getBoundingClientRect(),track=button.querySelector('.toggle-track').getBoundingClientRect();return{rect:r.toJSON(),track:track.toJSON(),hit:button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),checked:button.getAttribute('aria-checked'),overflow:document.documentElement.scrollWidth>innerWidth+1};},target);
     await shot(width+'-'+(dark?'dark':'light')+'-'+target);assert.ok(d.rect.height>=44,JSON.stringify(d));assert.equal(d.track.width,44);assert.equal(d.track.height,24);assert.equal(d.hit,true);assert.equal(d.overflow,false);assert.ok(d.rect.left>=0&&d.rect.right<=width&&d.rect.top>=0&&d.rect.bottom<=height);

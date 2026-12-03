@@ -9,6 +9,15 @@
     {"name":"planningRowSignature","reason":"分支不再合并继承差量","step":"v19 问题8"},
     {"name":"mergeInheritedOutlineData","reason":"分支不再合并继承差量","step":"v19 问题8"},
     {"name":"mergeInheritedRows","reason":"分支不再合并继承差量","step":"v19 问题8"},
-    {"name":"mergeInheritedForeshadowData","reason":"分支暗线独立保存","step":"v19 问题8"}
+    {"name":"mergeInheritedForeshadowData","reason":"分支暗线独立保存","step":"v19 问题8"},
+    {"name":"memorySourceLabel","reason":"停用增强记忆，移除基础记忆路径不再使用的索引与重排实现","step":"v20 基础记忆恢复"},
+    {"name":"indexMemoryRows","reason":"停用增强记忆，移除基础记忆路径不再使用的索引与重排实现","step":"v20 基础记忆恢复"},
+    {"name":"fetchMemoryRerank","reason":"停用增强记忆，移除基础记忆路径不再使用的索引与重排实现","step":"v20 基础记忆恢复"},
+    {"name":"memoryBlockCache","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"},
+    {"name":"memoryEmbeddingFingerprint","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"},
+    {"name":"splitMemoryBlocks","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"},
+    {"name":"getCurrentMemoryBlocks","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"},
+    {"name":"memoryTokens","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"},
+    {"name":"memoryKeywordScore","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"}
   ]
 }

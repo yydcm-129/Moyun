@@ -13,7 +13,7 @@ function harness(){
  requireModuleRequest:()=>({ok:true,model:'outline-fixture'}),getLatestOutlineTextForAi:()=>c.novel.value.outline,getVolumeHandoff:v=>v.handoffSummaries?.main,
  fetchAdapterCompletion:async(r,m,o)=>{requests.push(clone({r,m,stream:o.stream}));const text=JSON.stringify(c.response);o.onTextDelta(text,text);return {text};},getAdapterCompletionText:r=>r.text,parseAiStructuredJson:JSON.parse,parseVolumePlan:()=>[],
  createReviewState:(id,beforeText,afterText)=>({id,beforeText,afterText,revisions:[]}),normalizeNovelVolumes:clone,saveVolumeHandoffEdit(){},markVolumePlanStale(){},
- showToast:(...a)=>toasts.push(a),openConfirm:(config,cb)=>{c.confirm={config,cb};},saveData(){},persistReviewStates(){saved.push(clone({novel:c.novel.value,review:c.outlineReview.value,details:c.chapterOutlines.value}));},
+  isSnowwingPresetLocked:()=>false,isUnfinishedModeActive:()=>c.isSnowwingPresetLocked()||c.novel.value.unfinishedMode===true,showToast:(...a)=>toasts.push(a),openConfirm:(config,cb)=>{c.confirm={config,cb};},saveData(){},persistReviewStates(){saved.push(clone({novel:c.novel.value,review:c.outlineReview.value,details:c.chapterOutlines.value}));},
  getReviewChangeIds:state=>state.revisions.filter(r=>r.type!==0).map(r=>r.id)};
  c.novelVolumes={get value(){return c.novel.value.volumes;}};c.outlineRevisions={get value(){return c.outlineReview.value.revisions;},set value(v){c.outlineReview.value.revisions=v;}};
  vm.createContext(c);vm.runInContext(section('    const outlineRevisions =','    const showOutlineRevisionModal =')+';globalThis.outlineRevisions=outlineRevisions;',c);
@@ -31,8 +31,9 @@ test('区分纯重分卷与新增剧情，不把其他分支50章算进本线两
  const {c}=harness();assert.equal(c.getWorkbenchChapterScope('新增两卷并按剧情归类').expand,false);
  const scope=c.getWorkbenchChapterScope('新增1章海港剧情，重新分成两卷');assert.equal(scope.total,3);assert.equal(scope.existingTotal,2);assert.equal(scope.expand,true);
  assert.equal(c.getWorkbenchChapterScope('在现有章节内填充新的内容，并分成更多卷').expand,true);
- assert.equal(c.isVolumeWorkbenchRequest('追加两章新剧情'),true);
- for(const input of ['在原有章节内填充新的内容','填入新的情节','丰富主角成长过程',''])assert.equal(c.isVolumeWorkbenchRequest(input),true,input);
+ assert.equal(c.isVolumeWorkbenchRequest('追加两章新剧情'),false);
+ for(const input of ['在原有章节内填充新的内容','填入新的情节','丰富主角成长过程',''])assert.equal(c.isVolumeWorkbenchRequest(input),false,input);
+ assert.equal(c.isVolumeWorkbenchRequest('新增1章海港剧情，重新分成两卷'),true);
  c.novel.value.unfinishedMode=false;assert.equal(c.isVolumeWorkbenchRequest('润色大纲'),false);
 });
 test('实际新增细纲、重新分卷并在接受前保留原文，只有作者原话标记输入',async()=>{

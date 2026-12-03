@@ -10,10 +10,12 @@ exports.connect=async(port=9236,base='http://127.0.0.1:4176/index.html')=>{
   ws.addEventListener('message',event=>{const m=JSON.parse(String(event.data));if(m.id){const p=pending.get(m.id);if(p){pending.delete(m.id);clearTimeout(p.timeout);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);else if(m.method==='Runtime.consoleAPICalled')logs.push({type:m.params.type,text:m.params.args.map(x=>x.description||x.value).join(' ')});});
   function send(method,params={}){return new Promise((resolve,reject)=>{const n=++id;const timeout=setTimeout(()=>{pending.delete(n);reject(Error('CDP 超时：'+method));},base.startsWith('https://')?180000:60000);pending.set(n,{resolve,reject,timeout});ws.send(JSON.stringify({id:n,method,params}));});}
   async function ev(fn,...args){const r=await send('Runtime.evaluate',{expression:'('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')',returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
+  // 几何和点击验收等待实际动画结束，不以固定延时猜测弹窗已展开。
+  async function settleAnimations(selector){await ev(async selector=>{const target=document.querySelector(selector);if(!target)throw Error('验收目标不存在：'+selector);const root=target.closest('[data-moyun-modal]')||target;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));await Promise.all(root.getAnimations({subtree:true}).filter(animation=>animation.effect?.getComputedTiming().iterations!==Infinity).map(animation=>animation.finished.catch(()=>{})));},selector);}
   // 线上主脚本直连实测下载约 111 秒，冷启动给 180 秒；仍须实际完成 Vue 初始化。
   async function ready(){for(let i=0;i<(base.startsWith('https://')?900:120);i++){try{if(await ev(()=>!!document.querySelector('#app')?.__vue_app__?._instance?.proxy?.$?.setupState)){await ev(()=>{window.__s=document.querySelector('#app').__vue_app__._instance.proxy.$.setupState;});return;}}catch{}await delay(200);}throw Error('Vue 未就绪：'+errors.join('\n'));}
   async function dismiss(){for(let i=0;i<4;i++){await ev(()=>{for(const t of ['开始使用','我知道了'])[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===t&&b.getBoundingClientRect().width)?.click();});await delay(250);}}
   async function navigate(url=base){await send('Page.navigate',{url});await ready();await delay(2700);await dismiss();}
   await send('Page.enable');await send('Runtime.enable');
-  return{ws,send,ev,ready,dismiss,navigate,delay,errors,logs};
+  return{ws,send,ev,settleAnimations,ready,dismiss,navigate,delay,errors,logs};
 };

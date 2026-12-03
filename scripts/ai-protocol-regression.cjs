@@ -125,7 +125,36 @@ async function main(){
  await test('取消等待中的流会终止读取',async()=>{const controller=new AbortController();let cancelled=false;responder=()=>new Response(new ReadableStream({pull(){},cancel(){cancelled=true;}}));const pending=(await call('fetchAiAdapterResponse',{...init(),signal:controller.signal})).text();await Promise.resolve();controller.abort(new DOMException('停止','AbortError'));await assert.rejects(pending,e=>e.name==='AbortError');assert.equal(cancelled,true);});
  await test('网络读失败不会变成成功',async()=>{responder=()=>new Response(new ReadableStream({start(s){s.enqueue(new TextEncoder().encode(event(chunk('已收到'))));},pull(s){s.error(new TypeError('network failure'));}}));await assert.rejects((await call('fetchAiAdapterResponse',init())).text(),/network failure/);});
  await test('二轮首轮正文、JSON提醒复用和业务字段校验保留',()=>{assert.ok(source.includes("msgs.concat([{ role:'assistant', content:baseText }"));for(const label of ['const styles = parseAiRecordArray','const items = parseAiRecordArray','const lines = parseAiStructuredJson','const templates = parseAiRecordArray'])assert.ok(source.includes(label));const first=call('buildAdapterRequest',request,[{role:'user',content:'输出JSON'}],{stream:true});const second=call('buildAdapterRequest',request,first.wireMessages.concat([{role:'assistant',content:'首轮'},{role:'user',content:'继续'}]),{stream:true});assert.equal(json(second.wireMessages.slice(0,first.wireMessages.length)),json(first.wireMessages));assert.equal(json(call('buildAdapterRequest',request,first.wireMessages,{stream:true}).body.messages),json(first.body.messages));});
+ await test('四协议独立总结不继承全局工具、思考、温度或测试等待，仅发送正文',()=>withSettings({geminiTestInput:true,preventTruncation:true,reasoningEffort:'max',temperature:0.37},()=>{
+  for(const adapterId of ['openai-chat','openai-compatible','gemini-generate','anthropic-messages']){
+   const cfg=call('buildAdapterRequest',{...request,adapterId},[{role:'system',content:'只总结本章正文'},{role:'user',content:'目标正文哨兵'}],{stream:false,useGlobalSettings:false,omitTemperature:true,maxTokens:1024}),body=cfg.body;
+   assert.equal(cfg.waitForTestInput,false);assert.equal(cfg.geminiTestInput,false);assert.equal(cfg.preventTruncation,false);
+   for(const key of ['tools','tool_choice','parallel_tool_calls','toolConfig','reasoning_effort','thinking','temperature','cache_control','cachedContent'])assert.equal(key in body,false,adapterId+':'+key);
+   assert.equal(adapterId==='gemini-generate'?body.generationConfig.maxOutputTokens:body.max_tokens,1024);
+   if(adapterId==='gemini-generate'){assert.equal(body.generationConfig.temperature,undefined);assert.equal(body.generationConfig.thinkingConfig,undefined);assert.deepEqual(JSON.parse(JSON.stringify(body.contents)),[{role:'user',parts:[{text:'目标正文哨兵'}]}]);}
+   else assert.deepEqual(JSON.parse(JSON.stringify(body.messages)).filter(m=>m.role!=='system'),[{role:'user',content:'目标正文哨兵'}]);
+  }
+ }));
  await test('空闲超时结束读取并清理',async()=>{c.normalizeNoOutputTimeout=()=>0.02;responder=()=>new Response(new ReadableStream({pull(){}}));try{await assert.rejects((await call('fetchAiAdapterResponse',init())).text(),e=>e.name==='TimeoutError');}finally{c.normalizeNoOutputTimeout=()=>45;}});
+ await test('四协议持续思考文字跨过无字期限仍继续，正文正常收完',async()=>{
+  c.normalizeNoOutputTimeout=()=>0.1;
+  try{for(const adapterId of ['openai-chat','openai-compatible','gemini-generate','anthropic-messages']){
+   let count=0,timer;const thinking=()=>adapterId==='gemini-generate'?{candidates:[{content:{parts:[{thought:true,text:'正在思考'}]}}]}:adapterId==='anthropic-messages'?{type:'content_block_delta',delta:{type:'thinking_delta',thinking:'正在思考'}}:{choices:[{delta:{reasoning_content:'正在思考'}}]};
+   responder=()=>new Response(new ReadableStream({start(s){timer=setInterval(()=>{s.enqueue(new TextEncoder().encode(event(++count<8?thinking():adapterId==='gemini-generate'?{candidates:[{content:{parts:[{text:'正文完成'}]},finishReason:'STOP'}]}:adapterId==='anthropic-messages'?{type:'content_block_delta',delta:{type:'text_delta',text:'正文完成'}}:chunk('正文完成','stop'))));if(count===8){clearInterval(timer);s.close();}},30);},cancel(){clearInterval(timer);}}),{headers:{'content-type':'text/event-stream'}});
+   const result=await call('readAdapterResponse',await call('fetchAiAdapterResponse',init({adapterId})),{...request,adapterId},{stream:true});assert.equal(result.rawText,'正文完成');assert.equal(count,8);
+  }}finally{c.normalizeNoOutputTimeout=()=>45;}
+ });
+ await test('空心跳和空角色事件不延长无字等待，文字停顿仍超时',async()=>{
+  c.normalizeNoOutputTimeout=()=>0.08;
+  try{for(const textFirst of [false,true]){let timer,cancelled=false;responder=()=>new Response(new ReadableStream({start(s){if(textFirst)s.enqueue(new TextEncoder().encode(event(chunk('已有正文'))));timer=setInterval(()=>s.enqueue(new TextEncoder().encode(': heartbeat\n\n'+event({choices:[{delta:{role:'assistant',content:''}}]}))),15);},cancel(){cancelled=true;clearInterval(timer);}}),{headers:{'content-type':'text/event-stream'}});await assert.rejects((await call('fetchAiAdapterResponse',init())).text(),e=>e.name==='TimeoutError');assert.equal(cancelled,true);}}finally{c.normalizeNoOutputTimeout=()=>45;}
+ });
+ await test('测试输入关闭自动无字超时，摘要不继承，手动停止仍终止请求',()=>withSettings({geminiTestInput:true},async()=>{
+  c.normalizeNoOutputTimeout=()=>0.02;let timer;
+  try{assert.equal(init().waitForTestInput,true);assert.equal(init({},{stream:false,useGlobalSettings:false}).waitForTestInput,false);
+   responder=()=>new Response(new ReadableStream({start(s){timer=setTimeout(()=>{s.enqueue(new TextEncoder().encode(event(chunk('耐心等待后完成','stop'))));s.close();},120);},cancel(){clearTimeout(timer);}}),{headers:{'content-type':'text/event-stream'}});assert.match(await (await call('fetchAiAdapterResponse',init())).text(),/耐心等待后完成/);
+   const stop=new AbortController();let cancelled=false;responder=()=>new Response(new ReadableStream({pull(){},cancel(){cancelled=true;}}));const pending=(await call('fetchAiAdapterResponse',{...init(),signal:stop.signal})).text();setTimeout(()=>stop.abort(new DOMException('用户停止','AbortError')),80);await assert.rejects(pending,e=>e.name==='AbortError');assert.equal(cancelled,true);
+  }finally{clearTimeout(timer);c.normalizeNoOutputTimeout=()=>45;}
+ }));
  await test('抗截断工具非流式：四种协议恢复完整正文、不泄漏JSON外壳',()=>withSettings({preventTruncation:true},async()=>{
   const expected='正文\n"引号"\\路径\t😀𠮷\n[IMG: snow, night]';
   for(const adapterId of ['openai-chat','openai-compatible','gemini-generate','anthropic-messages']){

@@ -36,8 +36,8 @@ test('自动总结仅统计当前分支章数，不把其他分支算进触发�
 });
 
 test('关闭未完先确认，取消不改数据，确认不能重开；切书后旧确认不影响新书',()=>{
-  const c=vm.createContext({novel:{value:{unfinishedMode:true,planReminded:[10]}},chapterOutlines:{value:[]},currentBookId:{value:'a'},computed:definition=>typeof definition==='function'?{get value(){return definition();}}:{get value(){return definition.get();},set value(v){definition.set(v);}},openConfirm:(cfg,cb)=>{c.dialog={cfg,cb};},showToast(){},saveData(){c.saved=true;},ref:value=>({value})});
-  vm.runInContext(section('    const unfinishedModeToggle =','    const reverseOutlineState =')+fn('markUnfinishedPlanComplete')+';globalThis.toggle=unfinishedModeToggle;',c);
+  const c=vm.createContext({novel:{value:{unfinishedMode:true,planReminded:[10]}},chapterOutlines:{value:[]},currentBookId:{value:'a'},isSnowwingPresetLocked:()=>false,computed:definition=>typeof definition==='function'?{get value(){return definition();}}:{get value(){return definition.get();},set value(v){definition.set(v);}},openConfirm:(cfg,cb)=>{c.dialog={cfg,cb};},showToast(){},saveData(){c.saved=true;},ref:value=>({value})});
+  vm.runInContext(fn('isUnfinishedModeActive')+section('    const unfinishedModeToggle =','    const reverseOutlineState =')+fn('markUnfinishedPlanComplete')+';globalThis.toggle=unfinishedModeToggle;',c);
   c.toggle.value=false;assert.equal(c.novel.value.unfinishedMode,true);assert.match(c.dialog.cfg.message,/关闭后不可返回/);
   c.dialog.cb();assert.equal(c.novel.value.unfinishedMode,false);assert.equal(c.novel.value.unfinishedModeClosed,true);
   c.toggle.value=true;assert.equal(c.novel.value.unfinishedMode,false);
