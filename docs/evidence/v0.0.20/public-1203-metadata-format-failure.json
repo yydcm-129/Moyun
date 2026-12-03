@@ -1,0 +1,1 @@
+{"attempt":"metadata receipt retry","passed":false,"commit":"79a337571bd03919419e3b593ccf53e8f2e29bfa","cause":"PowerShell 5.1 wrote a UTF-8 BOM; the browser JSON.parse rejected the first byte. No product code or acceptance assertion changed.","resolution":"Rewrote the same metadata receipt as UTF-8 without BOM, then reran the complete 25+30 release gate."}
