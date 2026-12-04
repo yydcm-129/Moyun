@@ -18,3 +18,5 @@
 `public-postdocs-gate-prior-failure.json/.log`保留回执提交后的文件指纹CDP超时；`public-postdocs-release-gate.json`记录并行读取修正后的整轮55/55通过。`public-postdocs-release-results.json`、`public-postdocs-tablet-results.json`及对应`.log`分别保存入口25项和平板30项的详细证据，实际线上基准为`0f2805794371c87f62679a1c5691737eaa01d5a7`，8个资源均匹配Git字节。最终收尾提交的部署回执另保留在本机`.ui-check/release-gate/`并随最终交付说明引用。
 
 1203错误日志专项证据：error-log-unit.log记录脱敏、分类、保存上限和清空单测5/5；error-log-browser.log记录320px手机与1280px桌面入口、合成HTTP错误、复制脱敏和清空结果；error-log-standard-gate.json为最后分类修正后的10步普通门禁摘要。完整34步浏览器门禁在最后分类修正前全部通过；修正后重新运行错误日志浏览器专项、普通门禁、结构审计、构建和单测。完整限制见V0.0.20_ERROR_LOG_REPORT.md。
+
+1203公测发布证据：`public-error-log-release-gate.json`为整轮 `gate:release` 汇总；`public-error-log-release-results.json`与 `public-error-log-tablet-results.json`分别保留桌面／入口25项与平板30项断言及资源指纹，两个 `.log` 保存执行输出。全部55项通过、失败／跳过均为0。`public-error-log-release-metadata-failure.*`保留仓库元信息回执语言不匹配的测试失败；`public-error-log-release-fetch-failure.*`保留一次浏览器内并发资源读取失败。后续门禁只调整回执来源校验与资源校验执行位置，保留HTTP 200和候选SHA-256断言，没有降低验收要求。功能候选为 `1f77730c914ab0189fc4bdf23226b895c0d47490`，Pages构建 `47268473800` 成功；真实最终提交后的再验收结果见本机 `.ui-check/release-gate/`。

@@ -19,7 +19,7 @@ module.exports=async function(c){
    const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
    const files=['index.html',...[...html.matchAll(/<(?:script|link) [^>]*?(?:src|href)="([^"]+)"/g)].map(x=>x[1])];
    assert.ok(files.length>=6,'没有收集到全部启动资源');
-   const rows=await c.ev(async files=>Promise.all(files.map(async file=>{const response=await fetch(new URL(file,location.href),{cache:'reload'}),bytes=await response.arrayBuffer();return{file,status:response.status,bytes:bytes.byteLength,sha256:[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('')};})),files);
+   const rows=await Promise.all(files.map(async file=>{const response=await fetch(new URL(file,url),{cache:'no-store',signal:AbortSignal.timeout(60000)}),bytes=Buffer.from(await response.arrayBuffer());return{file,status:response.status,bytes:bytes.byteLength,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};}));
    for(const row of rows){
     assert.equal(row.status,200,row.file);const file=row.file.split('?')[0].replace(/^[.][/]/,''),local=fs.readFileSync(path.join(root,file));
     // Windows 提交时会标准化换行；线上必须逐字节匹配 Git 中真正发布的文件。
@@ -36,7 +36,7 @@ module.exports=async function(c){
    const owner=expectedChannel==='public'?'yydcm-129':'Not1a-del',metadataIndex=process.argv.indexOf('--repo-metadata');
    // 共享代理可能耗尽匿名 API 配额；可读取插件刚核实的回执，不把登录凭据交给网页。
    const receipt=metadataIndex<0?null:JSON.parse(fs.readFileSync(path.resolve(process.argv[metadataIndex+1]),'utf8'));
-   if(receipt){assert.equal(receipt.source,'Cindy GitHub 插件 get_repo（已登录账号）');const age=Date.now()-Date.parse(receipt.generatedAt);assert.ok(age>=0&&age<60*60*1000,'仓库元信息回执已过期，请用插件重新读取');}
+   if(receipt){assert.equal(receipt.source,'Cindy GitHub plugin get_repo (authenticated as yydcm-129)','仓库元信息必须来自已登录的 yydcm-129 GitHub 插件');const age=Date.now()-Date.parse(receipt.generatedAt);assert.ok(age>=0&&age<60*60*1000,'仓库元信息回执已过期，请用插件重新读取');}
    const data=receipt?receipt.repos.find(row=>row.full_name===owner+'/Moyun'):await c.ev(async owner=>{const response=await fetch('https://api.github.com/repos/'+owner+'/Moyun');if(!response.ok)throw Error('GitHub 元信息 '+response.status+' '+await response.text());const repo=await response.json();return{full_name:repo.full_name,homepage:repo.homepage,description:repo.description,has_pages:repo.has_pages,has_issues:repo.has_issues,default_branch:repo.default_branch};},owner);
    assert.ok(data,'仓库元信息回执缺少 '+owner+'/Moyun');
    assert.equal(data.homepage.toLowerCase(),new URL('./',url).href.toLowerCase());assert.equal(data.full_name,owner+'/Moyun');assert.equal(data.default_branch,'main');assert.equal(data.has_pages,true);if(expectedChannel==='public'){assert.match(data.description,/公测|公众测试/);assert.equal(data.has_issues,true);}return data;

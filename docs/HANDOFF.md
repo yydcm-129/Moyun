@@ -1,8 +1,8 @@
-## v0.0.20 错误日志查看（1203，2026-12-04）— 本地验收完成，公测发布待完成
+## v0.0.20 错误日志查看（1203，2026-12-04）— 已发布公测
 
-用户要求在“全局设置 → 关于 → 更新公告”上方加入错误日志查看，并只发布公测。当前分支为 fix/v0.0.20-error-log-viewer-1203，改前基线 5fe42171c49b10db50d8b0d039eab13c34f42e38，回滚分支 backup/v0.0.20-before-error-logs-1203。实现最近 50 条本机诊断、复制和确认清空；不自动上传，也不保存书稿、请求内容、错误文本、堆栈、URL 或密钥。代码类别与用户处理办法见 [错误日志报告](V0.0.20_ERROR_LOG_REPORT.md)。
+用户要求在“全局设置 → 关于 → 更新公告”上方加入错误日志查看，并只发布公测。当前工作分支为 fix/v0.0.20-error-log-viewer-1203，改前基线 5fe42171c49b10db50d8b0d039eab13c34f42e38，回滚分支 backup/v0.0.20-before-error-logs-1203。功能候选 1f77730c914ab0189fc4bdf23226b895c0d47490 已快进推至 yydcm-129/Moyun:main，Pages 构建 47268473800 成功。实现最近 50 条本机诊断、复制和确认清空；不自动上传，也不保存书稿、请求内容、错误文本、堆栈、URL 或密钥。代码类别与用户处理办法见 [错误日志报告](V0.0.20_ERROR_LOG_REPORT.md)。正式库保持 79998277e3aa8c46d079a35c6449222d4b051051。
 
-完整 npm.cmd run gate:browser 曾以 34/34 通过，后发现 OpenAI 主机名会被宽泛 nai 子串误判为生图。修正后重新执行 npm.cmd run build、npm.cmd run audit、node --test scripts/v20-error-log.test.cjs（5/5）、生成代码语法检查、node scripts/v19-outline-review-browser.cjs --error-log 及 npm.cmd run gate（10/10），全部通过；完整浏览器门禁未在该小修复后重跑。机器摘要和最后专项输出见 docs/evidence/v0.0.20/error-log-*。尚未提交或部署；正式库不变。
+完整 npm.cmd run gate:browser 曾以 34/34 通过，后发现 OpenAI 主机名会被宽泛 nai 子串误判为生图。修正后重新执行 build、audit、node --test scripts/v20-error-log.test.cjs（5/5）、生成代码语法检查、错误日志浏览器专项及 npm.cmd run gate（10/10），全部通过；完整浏览器门禁未在该小修复后重跑。公测 `npm.cmd run gate:release -- --site public --repo-metadata .ui-check/release-gate/repo-metadata.json` 55/55 通过，失败／跳过为 0，覆盖 1280/390/320 桌面与手机尺寸、1024×1366 触屏平板及 1280×800 恢复电脑，资源哈希匹配 Git 候选。浏览器网络曾出现冷启动与重复取资源失败；修复门禁回执语言断言，并改由 Node 对实际线上 URL 下载校验资源哈希，断言和阈值不变。证据见 docs/evidence/v0.0.20/public-error-log-release-*。详情见 [公测发布回执](V0.0.20_RELEASE_REPORT.md)；正式库不变。
 
 ## v0.0.20 基础记忆与等待修复（2026-12-03）— 仅公测
 
