@@ -1,6 +1,6 @@
 'use strict';
 // 复用隔离 Edge runner；只核对部署文件和页面操作，不发送模型请求。
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),nodeCrypto=require('node:crypto'),{execFileSync}=require('node:child_process');
 module.exports=async function(c){
  const root=path.resolve(__dirname,'..'),url=await c.ev(()=>location.href),label=new URL(url).hostname==='127.0.0.1'?'local':'live';
  const out=path.join(root,'.ui-check/release-smoke',label);fs.mkdirSync(out,{recursive:true});
@@ -26,7 +26,7 @@ module.exports=async function(c){
     // Windows 提交时会标准化换行；线上必须逐字节匹配 Git 中真正发布的文件。
     const bytes=label==='local'?local:execFileSync('git',['show','HEAD:'+file],{cwd:root,maxBuffer:8*1024*1024});
     if(label==='live')assert.equal(local.toString().replaceAll(String.fromCharCode(13),''),bytes.toString().replaceAll(String.fromCharCode(13),''),file+' 存在尚未提交的内容变化');
-    assert.equal(row.sha256,crypto.createHash('sha256').update(bytes).digest('hex'),row.file+' 不是当前发布基准');
+    assert.equal(row.sha256,nodeCrypto.createHash('sha256').update(bytes).digest('hex'),row.file+' 不是当前发布基准');
    }return{baseline:label==='local'?'工作目录原始字节':'Git HEAD 发布原始字节',files:rows};
   });
   // 最新文件已逐字节核对；后续按正常缓存刷新，reload 仍验证新文档完成初始化。
