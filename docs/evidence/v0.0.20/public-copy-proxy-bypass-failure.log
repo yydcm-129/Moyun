@@ -1,0 +1,8 @@
+Error: 启动资源读取失败：./assets/favicon/moyun.svg：TypeError fetch failed
+    at <workspace>\scripts\v19-release-smoke.cjs:23:409
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async Promise.all (index 1)
+    at async <workspace>\scripts\v19-release-smoke.cjs:23:15
+    at async check (<workspace>\scripts\v19-release-smoke.cjs:8:48)
+    at async module.exports (<workspace>\scripts\v19-release-smoke.cjs:18:3)
+    at async main (<workspace>\scripts\v19-outline-review-browser.cjs:68:50)

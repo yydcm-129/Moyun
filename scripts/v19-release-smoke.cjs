@@ -1,6 +1,6 @@
 'use strict';
 // 复用隔离 Edge runner；只核对部署文件和页面操作，不发送模型请求。
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 module.exports=async function(c){
  const root=path.resolve(__dirname,'..'),url=await c.ev(()=>location.href),label=new URL(url).hostname==='127.0.0.1'?'local':'live';
  const out=path.join(root,'.ui-check/release-smoke',label);fs.mkdirSync(out,{recursive:true});
@@ -19,8 +19,8 @@ module.exports=async function(c){
    const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
    const files=['index.html',...[...html.matchAll(/<(?:script|link) [^>]*?(?:src|href)="([^"]+)"/g)].map(x=>x[1])];
    assert.ok(files.length>=6,'没有收集到全部启动资源');
-   // 资源由 Node 直接从公测 URL 下载并计算哈希，避免在 Runtime.evaluate 内等待网络传输而耗尽 CDP 超时。
-   const rows=await Promise.all(files.map(async file=>{try{const timeout=file.includes('assets/js/moyun.js')?360000:180000,response=await fetch(new URL(file,url),{cache:'no-store',signal:AbortSignal.timeout(timeout)}),bytes=Buffer.from(await response.arrayBuffer());return{file,status:response.status,bytes:bytes.byteLength,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};}catch(error){throw Error('启动资源读取失败：'+file+'：'+error.name+' '+error.message);}}));
+   // 通过隔离 Edge 并行读取资源，使 --proxy 与真实浏览器请求共用同一路径；在浏览器内计算哈希，避免 Node fetch 绕过代理。
+   const rows=await c.ev(async files=>Promise.all(files.map(async file=>{try{const response=await fetch(new URL(file,location.href),{cache:'reload'}),bytes=await response.arrayBuffer();return{file,status:response.status,bytes:bytes.byteLength,sha256:[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('')};}catch(error){throw Error('启动资源读取失败：'+file+'：'+error.name+' '+error.message);}})),files);
    for(const row of rows){
     assert.equal(row.status,200,row.file);const file=row.file.split('?')[0].replace(/^[.][/]/,''),local=fs.readFileSync(path.join(root,file));
     // Windows 提交时会标准化换行；线上必须逐字节匹配 Git 中真正发布的文件。
