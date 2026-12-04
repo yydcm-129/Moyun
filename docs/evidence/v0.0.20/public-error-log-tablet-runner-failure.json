@@ -1,0 +1,155 @@
+{
+  "passed": false,
+  "before": false,
+  "results": [
+    {
+      "name": "1024x1366-light开关形状和滑块位置",
+      "data": [
+        {
+          "label": "二轮补写开关",
+          "hit": {
+            "x": 1,
+            "y": 548.3125,
+            "width": 44,
+            "height": 44,
+            "top": 548.3125,
+            "right": 45,
+            "bottom": 592.3125,
+            "left": 1
+          },
+          "track": {
+            "x": 1,
+            "y": 558.3125,
+            "width": 44,
+            "height": 24,
+            "top": 558.3125,
+            "right": 45,
+            "bottom": 582.3125,
+            "left": 1
+          },
+          "thumb": {
+            "x": 24,
+            "y": 561.3125,
+            "width": 18,
+            "height": 18,
+            "top": 561.3125,
+            "right": 42,
+            "bottom": 579.3125,
+            "left": 24
+          },
+          "checked": "true"
+        },
+        {
+          "label": "三轮摘要补写开关",
+          "hit": {
+            "x": 1,
+            "y": 661.3125,
+            "width": 44,
+            "height": 44,
+            "top": 661.3125,
+            "right": 45,
+            "bottom": 705.3125,
+            "left": 1
+          },
+          "track": {
+            "x": 1,
+            "y": 671.3125,
+            "width": 44,
+            "height": 24,
+            "top": 671.3125,
+            "right": 45,
+            "bottom": 695.3125,
+            "left": 1
+          },
+          "thumb": {
+            "x": 24,
+            "y": 674.3125,
+            "width": 18,
+            "height": 18,
+            "top": 674.3125,
+            "right": 42,
+            "bottom": 692.3125,
+            "left": 24
+          },
+          "checked": "true"
+        }
+      ]
+    },
+    {
+      "name": "1024x1366-light开关关闭与恢复",
+      "data": [
+        {
+          "label": "二轮补写开关",
+          "checked": "false",
+          "width": 44,
+          "height": 24,
+          "left": 3
+        },
+        {
+          "label": "三轮摘要补写开关",
+          "checked": "false",
+          "width": 44,
+          "height": 24,
+          "left": 3
+        }
+      ]
+    },
+    {
+      "name": "1024x1366-light设置分类不随内容下移",
+      "data": {
+        "first": {
+          "exists": true,
+          "box": {
+            "x": 21,
+            "y": 281.5,
+            "width": 982,
+            "height": 41,
+            "top": 281.5,
+            "right": 1003,
+            "bottom": 322.5,
+            "left": 21
+          },
+          "height": 41,
+          "hit": true,
+          "viewport": {
+            "top": 0,
+            "height": 1366,
+            "width": 1024,
+            "cssHeight": "1366px",
+            "bodyHeight": "1366px"
+          },
+          "overflow": false
+        },
+        "last": {
+          "exists": true,
+          "box": {
+            "x": 21,
+            "y": 281.5,
+            "width": 982,
+            "height": 41,
+            "top": 281.5,
+            "right": 1003,
+            "bottom": 322.5,
+            "left": 21
+          },
+          "height": 41,
+          "hit": true,
+          "viewport": {
+            "top": 0,
+            "height": 1366,
+            "width": 1024,
+            "cssHeight": "1366px",
+            "bodyHeight": "1366px"
+          },
+          "overflow": false
+        }
+      }
+    },
+    {
+      "name": "1024x1366-light正常正文操作在可视区",
+      "error": "AssertionError [ERR_ASSERTION]: {\"reachedEnd\":false,\"lastVisible\":true,\"box\":{\"x\":0,\"y\":-2247.21875,\"width\":912,\"height\":3326.921875,\"top\":-2247.21875,\"right\":912,\"bottom\":1079.703125,\"left\":0},\"chapters\":1,\"paragraphs\":60,\"scrollHeight\":3327,\"clientHeight\":3327,\"scrollTop\":0}\n    at F:\\yydcm129\\codex 墨韵接手\\Moyun\\scripts\\v19-mobile-layout-browser.cjs:32:1184\n    at async check (F:\\yydcm129\\codex 墨韵接手\\Moyun\\scripts\\v19-mobile-layout-browser.cjs:7:48)\n    at async module.exports (F:\\yydcm129\\codex 墨韵接手\\Moyun\\scripts\\v19-mobile-layout-browser.cjs:32:5)\n    at async main (F:\\yydcm129\\codex 墨韵接手\\Moyun\\scripts\\v19-outline-review-browser.cjs:68:50)"
+    }
+  ],
+  "errors": [],
+  "consoleErrors": []
+}

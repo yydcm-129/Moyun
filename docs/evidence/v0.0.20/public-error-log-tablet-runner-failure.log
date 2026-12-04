@@ -1,0 +1,8 @@
+PASS 1024x1366-light开关形状和滑块位置
+PASS 1024x1366-light开关关闭与恢复
+PASS 1024x1366-light设置分类不随内容下移
+AssertionError [ERR_ASSERTION]: {"reachedEnd":false,"lastVisible":true,"box":{"x":0,"y":-2247.21875,"width":912,"height":3326.921875,"top":-2247.21875,"right":912,"bottom":1079.703125,"left":0},"chapters":1,"paragraphs":60,"scrollHeight":3327,"clientHeight":3327,"scrollTop":0}
+    at <workspace>\scripts\v19-mobile-layout-browser.cjs:32:1184
+    at async check (<workspace>\scripts\v19-mobile-layout-browser.cjs:7:48)
+    at async module.exports (<workspace>\scripts\v19-mobile-layout-browser.cjs:32:5)
+    at async main (<workspace>\scripts\v19-outline-review-browser.cjs:68:50)
