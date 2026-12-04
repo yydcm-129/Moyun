@@ -6756,14 +6756,15 @@ const moyunApp = createApp({
     async function openErrorLogViewer() {
       showErrorLogViewer.value = true;
       errorLogLoading.value = true;
-      try { errorLogEntries.value = await ErrorLog.list(); }
+      try {
+        const rows = await ErrorLog.list();
+        errorLogEntries.value = rows;
+        selectedErrorLogCodes.value = selectedErrorLogCodes.value.filter(code => rows.some(row => row.code === code));
+      }
       finally { errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); errorLogLoading.value = false; }
     }
-    async function copyErrorLogs() {
-      const rows = await ErrorLog.list();
-      errorLogEntries.value = rows;
-      if (!rows.length) { showToast('暂无错误日志可复制', 'info'); return; }
-      const text = ['墨韵错误日志（不含书稿、提示词、密钥、错误原文、堆栈或请求地址）', ...rows.map(row => [
+    function formatErrorLogRows(rows) {
+      return ['墨韵错误日志（不含书稿、提示词、密钥、错误原文、堆栈或请求地址）', ...rows.map(row => [
         '错误代码：' + row.code,
         '时间：' + new Date(row.at).toLocaleString(),
         '类别：' + row.kind,
@@ -6775,6 +6776,10 @@ const moyunApp = createApp({
         'HTTP 状态：' + (row.status == null ? '未记录' : row.status),
         '重复次数：' + row.count
       ].join('\n'))].join('\n\n');
+    }
+    async function copyErrorLogRows(rows, successMessage) {
+      if (!rows.length) { showToast('没有可复制的错误日志', 'info'); return; }
+      const text = formatErrorLogRows(rows);
       try {
         let copied = false;
         try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); copied = true; } } catch {}
@@ -6784,12 +6789,41 @@ const moyunApp = createApp({
           try { area.select(); copied = document.execCommand('copy'); } finally { area.remove(); }
         }
         if (!copied) throw new Error('copy failed');
-        showToast('已复制脱敏错误日志，可连同出错操作一起提交', 'success');
+        showToast(successMessage, 'success');
       } catch { showToast('复制失败，请重试或手动选择日志内容', 'error'); }
+    }
+    async function copyErrorLogs() {
+      const rows = await ErrorLog.list();
+      errorLogEntries.value = rows;
+      await copyErrorLogRows(rows, '已复制全部脱敏错误日志，可连同出错操作一起提交');
+    }
+    async function copySelectedErrorLogs() {
+      const selectedCodes = new Set(selectedErrorLogCodes.value);
+      const rows = await ErrorLog.list();
+      errorLogEntries.value = rows;
+      selectedErrorLogCodes.value = selectedErrorLogCodes.value.filter(code => rows.some(row => row.code === code));
+      const selected = rows.filter(row => selectedCodes.has(row.code));
+      await copyErrorLogRows(selected, '已复制所选 ' + selected.length + ' 条脱敏错误日志');
+    }
+    async function copySingleErrorLog(code) {
+      const rows = await ErrorLog.list();
+      errorLogEntries.value = rows;
+      const row = rows.find(item => item.code === code);
+      if (!row) { showToast('这条错误日志已不存在，请刷新列表', 'info'); return; }
+      await copyErrorLogRows([row], '已复制单条脱敏错误日志');
+    }
+    function toggleErrorLogSelection(code) {
+      selectedErrorLogCodes.value = selectedErrorLogCodes.value.includes(code)
+        ? selectedErrorLogCodes.value.filter(item => item !== code)
+        : [...selectedErrorLogCodes.value, code];
+    }
+    function toggleAllErrorLogSelection() {
+      const allCodes = errorLogEntries.value.map(row => row.code);
+      selectedErrorLogCodes.value = allCodes.length && selectedErrorLogCodes.value.length === allCodes.length ? [] : allCodes;
     }
     function clearErrorLogs() {
       openConfirm({ title:'清空错误日志', message:'将清除当前浏览器中保存的全部错误日志。', confirmText:'清空' }, async () => {
-        const saved = await ErrorLog.clear(); errorLogEntries.value = [];
+        const saved = await ErrorLog.clear(); errorLogEntries.value = []; selectedErrorLogCodes.value = [];
         showToast(saved ? '错误日志已清空' : '清空结果未能保存到本机，请检查浏览器存储后重试', saved ? 'success' : 'error');
       });
     }
@@ -6800,9 +6834,10 @@ const moyunApp = createApp({
     const projectIntro = MOYUN_PROJECT_INTRO;
     const showErrorLogViewer = ref(false);
     const errorLogEntries = ref([]);
+    const selectedErrorLogCodes = ref([]);
     const errorLogLoading = ref(false);
     const errorLogStorageFailed = ref(false);
-    const stopErrorLogSubscription = ErrorLog.subscribe(rows => { errorLogEntries.value = rows; errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); });
+    const stopErrorLogSubscription = ErrorLog.subscribe(rows => { errorLogEntries.value = rows; selectedErrorLogCodes.value = selectedErrorLogCodes.value.filter(code => rows.some(row => row.code === code)); errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); });
     const showWebUpdateAnnouncement = ref(false);
     const webUpdateAnnouncement = ref(MOYUN_FIRST_RUN_GUIDE);
     const webAnnouncementBrowseMode = ref(false);
@@ -42607,7 +42642,7 @@ function getWritingModelLabel() {
       immersiveToolMode, immersivePromptVisible, immersiveWritingRef, immersiveWritingText, immersiveWritingChapterTitle, immersiveWritingWordCount, immersiveDraftStatus, immersiveToolbarHidden, immersiveExpandBusy, immersiveExpandTags, immersiveExpandTagTool, immersiveExpandWhole, immersiveExpandRewrite, immersiveExpandMode, immersiveExpandHint, immersiveExpandParagraphs, immersiveExpandReview, immersiveExpandPrompt, immersiveExpandTarget,
       enterImmersiveWriting, enterImmersiveExpansion, onImmersiveWritingInput, keepImmersiveCaretVisible, saveImmersiveWriting, cancelImmersiveWriting, setImmersiveExpandTagTool, toggleImmersiveExpandTag, immersiveExpandTagLabel, immersiveExpandTagClass, immersiveExpandIsSelected, runImmersiveExpansion, stopImmersiveExpansion, updateImmersiveReview, applyImmersiveExpansion, discardImmersiveExpansion, getImmersiveExpansionRaw, openImmersiveContinue, sendImmersiveContinue, beginImmersiveWritingFromGeneration,
       toast, showToast, dismissToast,
-      showErrorLogViewer, errorLogEntries, errorLogLoading, errorLogStorageFailed, openErrorLogViewer, copyErrorLogs, clearErrorLogs,
+      showErrorLogViewer, errorLogEntries, selectedErrorLogCodes, errorLogLoading, errorLogStorageFailed, openErrorLogViewer, copyErrorLogs, copySelectedErrorLogs, copySingleErrorLog, toggleErrorLogSelection, toggleAllErrorLogSelection, clearErrorLogs,
       showInputPrompt, inputPromptCfg, inputPromptValue, openInputPrompt, cancelInputPrompt, execInputPrompt,
       releaseChannel, projectIntro, showWebUpdateAnnouncement, webUpdateAnnouncement, dismissWebUpdateAnnouncement, openWebUpdateAnnouncement,
       webAnnouncementBrowseMode, webAnnouncementIndex, webAnnouncementScroll, webAnnouncementLive, webAnnouncementCount, latestWebAnnouncement,

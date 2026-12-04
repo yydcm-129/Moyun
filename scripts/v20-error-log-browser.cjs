@@ -19,6 +19,7 @@ module.exports=async function(c){
     await c.ev(()=>{
       const input=document.createElement('textarea');input.value='PRIVATE_STORY_SENTINEL';input.setAttribute('aria-label','测试正文');input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.dispatchEvent(new Event('input',{bubbles:true}));
       window.dispatchEvent(new ErrorEvent('error',{message:'PRIVATE_ERROR_MESSAGE',filename:'https://private.invalid/secret.js',lineno:321,colno:7}));
+      window.dispatchEvent(new ErrorEvent('error',{message:'PRIVATE_SECOND_ERROR',filename:'https://private.invalid/another.js',lineno:654,colno:3}));
       return true;
     });
     await c.ev(async()=>{
@@ -45,23 +46,42 @@ module.exports=async function(c){
 
     await c.ev(async()=>{
       Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__copiedErrorLogs=value;}}});
-      document.querySelector('[data-moyun-error-log-copy]')?.click();
+      document.querySelector('[data-moyun-error-log-copy-single]')?.click();
       await new Promise(resolve=>setTimeout(resolve,80));
       return true;
     });
+    const singleCopy=await c.ev(()=>({text:window.__copiedErrorLogs||'',codes:[...document.querySelectorAll('[data-moyun-error-log-row]')].map(row=>row.querySelector('[data-moyun-error-log-code]')?.textContent.trim()).filter(Boolean)}));
+    const singleCode=singleCopy.codes[0];
+    assert.ok(singleCode&&singleCopy.text.includes('错误代码：'+singleCode)&&singleCopy.text.includes('时间：'),'单条复制没有包含所点日志的代码和时间');
+    assert.ok(singleCopy.codes.slice(1).every(code=>!singleCopy.text.includes(code)),'单条复制意外包含其他日志');
+    assert.ok(!['PRIVATE_STORY_SENTINEL','PRIVATE_ERROR_MESSAGE','PRIVATE_SECOND_ERROR','private.invalid','PRIVATE_URL_SENTINEL','PRIVATE_REQUEST_SENTINEL'].some(secret=>singleCopy.text.includes(secret)),'单条复制包含敏感内容');
+
+    const multiCopy=await c.ev(async()=>{
+      const boxes=[...document.querySelectorAll('[data-moyun-error-log-select]')],expected=boxes.slice(0,2).map(box=>box.closest('[data-moyun-error-log-row]')?.querySelector('[data-moyun-error-log-code]')?.textContent.trim()).filter(Boolean);
+      boxes.slice(0,2).forEach(box=>box.click());
+      await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+      document.querySelector('[data-moyun-error-log-copy-selected]')?.click();
+      await new Promise(resolve=>setTimeout(resolve,80));
+      return{text:window.__copiedErrorLogs||'',expected,selected:__s.selectedErrorLogCodes.length,allCodes:[...document.querySelectorAll('[data-moyun-error-log-code]')].map(node=>node.textContent.trim())};
+    });
+    assert.equal(multiCopy.expected.length,2,'浏览器样例未生成足够的日志供多选复制');
+    assert.ok(multiCopy.expected.every(code=>multiCopy.text.includes(code))&&multiCopy.selected===2,'多选复制没有完整包含已选日志：'+JSON.stringify(multiCopy));
+    assert.ok(multiCopy.allCodes.filter(code=>!multiCopy.expected.includes(code)).every(code=>!multiCopy.text.includes(code)),'多选复制包含了未选日志');
+    assert.ok(!['PRIVATE_STORY_SENTINEL','PRIVATE_ERROR_MESSAGE','PRIVATE_SECOND_ERROR','private.invalid','PRIVATE_URL_SENTINEL','PRIVATE_REQUEST_SENTINEL'].some(secret=>multiCopy.text.includes(secret)),'多选复制包含敏感内容');
+
+    await c.ev(async()=>{document.querySelector('[data-moyun-error-log-copy]')?.click();await new Promise(resolve=>setTimeout(resolve,80));return true;});
     const copied=await c.ev(()=>window.__copiedErrorLogs||'');
-    assert.ok(copied.includes('错误代码：MYE-')&&copied.includes('时间：')&&copied.includes('HTTP 状态：404'),'复制日志缺少代码或诊断字段');
-    assert.ok(!['PRIVATE_STORY_SENTINEL','PRIVATE_ERROR_MESSAGE','private.invalid','PRIVATE_URL_SENTINEL','PRIVATE_REQUEST_SENTINEL'].some(secret=>copied.includes(secret)),'复制文本包含敏感内容');
+    assert.ok(copied.includes('错误代码：MYE-')&&copied.includes('时间：')&&copied.includes('HTTP 状态：404'),'复制全部日志缺少代码或诊断字段');
 
     for(const width of [320,1280]){
       await c.send('Emulation.setDeviceMetricsOverride',{width,height:800,deviceScaleFactor:1,mobile:width<768});await c.delay(100);
-      const layout=await c.ev(()=>{const button=document.querySelector('[data-moyun-error-log-open]'),r=button?.getBoundingClientRect(),hit=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return{width:innerWidth,height:r?.height,hit:!!button&&(hit===button||button.contains(hit)),overflow:document.documentElement.scrollWidth>innerWidth};});
-      assert.ok(layout.height>=44&&layout.hit&&!layout.overflow,'错误日志入口在 '+width+'px 下不可读或无法点击：'+JSON.stringify(layout));
+      const layout=await c.ev(()=>{const button=document.querySelector('[data-moyun-error-log-open]'),r=button?.getBoundingClientRect(),hit=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2),copy=document.querySelector('[data-moyun-error-log-copy-single]'),copyRect=copy?.getBoundingClientRect();return{width:innerWidth,height:r?.height,hit:!!button&&(hit===button||button.contains(hit)),singleCopyHeight:copyRect?.height,hasMulti:!!document.querySelector('[data-moyun-error-log-copy-selected]'),overflow:document.documentElement.scrollWidth>innerWidth};});
+      assert.ok(layout.height>=44&&layout.hit&&layout.singleCopyHeight>=44&&layout.hasMulti&&!layout.overflow,'错误日志入口或复制操作在 '+width+'px 下不可读或无法点击：'+JSON.stringify(layout));
     }
     await c.ev(()=>{document.querySelector('[data-moyun-error-log-clear]')?.click();return true;});await c.delay(120);
     await c.ev(()=>{const modal=document.querySelector('[data-moyun-modal="confirm"]');[...(modal?.querySelectorAll('button')||[])].find(button=>button.textContent.trim()==='清空')?.click();return true;});await c.delay(180);
     const cleared=await c.ev(()=>({count:__s.errorLogEntries.length,visible:!!document.querySelector('[data-moyun-error-log-empty]')}));
     assert.deepEqual(cleared,{count:0,visible:true},'清空日志确认后状态未更新：'+JSON.stringify(cleared));
-    console.log('PASS '+name+' '+JSON.stringify({entry,recorded:result.count,privacy:'no content, stack, URL, or key',responsive:[320,1280],clear:true}));
+    console.log('PASS '+name+' '+JSON.stringify({entry,recorded:result.count,copies:['single','selected-multiple','all'],privacy:'no content, stack, URL, or key',responsive:[320,1280],clear:true}));
   }catch(error){console.error('FAIL '+name+' '+(error?.stack||error));throw error;}
 };

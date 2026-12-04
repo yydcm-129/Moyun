@@ -8750,13 +8750,14 @@ img[role="button"]:focus-visible {
           </section>
 
           <section v-if="showErrorLogViewer" class="p-4 rounded-xl space-y-3" style="background:var(--bg-card);border:1px solid var(--bd)" data-moyun-error-log-viewer aria-label="错误日志列表">
-            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold" style="color:var(--tx)">最近错误</h3><p class="text-xs mt-1" style="color:var(--tx3)">{{ errorLogEntries.length }} / 50 条 · 复制后可连同错误代码提交给开发者</p></div><div class="flex flex-wrap gap-2"><button type="button" data-moyun-error-log-copy class="btn-ghost min-h-[44px] px-3 text-xs" @click="copyErrorLogs">复制日志</button><button type="button" data-moyun-error-log-clear class="btn-ghost min-h-[44px] px-3 text-xs" @click="clearErrorLogs" :disabled="!errorLogEntries.length">清空</button><button type="button" class="btn-ghost min-h-[44px] px-3 text-xs" @click="showErrorLogViewer=false">收起</button></div></div>
+            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold" style="color:var(--tx)">最近错误</h3><p class="text-xs mt-1" style="color:var(--tx3)">{{ errorLogEntries.length }} / 50 条 · 复制后可连同错误代码提交给开发者</p></div><div class="flex flex-wrap gap-2"><button type="button" data-moyun-error-log-copy-selected class="btn-ghost min-h-[44px] px-3 text-xs" @click="copySelectedErrorLogs" :disabled="!selectedErrorLogCodes.length">复制所选 ({{ selectedErrorLogCodes.length }})</button><button type="button" data-moyun-error-log-copy class="btn-ghost min-h-[44px] px-3 text-xs" @click="copyErrorLogs" :disabled="!errorLogEntries.length">复制全部</button><button type="button" data-moyun-error-log-clear class="btn-ghost min-h-[44px] px-3 text-xs" @click="clearErrorLogs" :disabled="!errorLogEntries.length">清空</button><button type="button" class="btn-ghost min-h-[44px] px-3 text-xs" @click="showErrorLogViewer=false">收起</button></div></div>
             <p v-if="errorLogStorageFailed" role="alert" class="text-xs leading-relaxed" style="color:var(--err)">当前浏览器无法读取或保存日志。请检查浏览器存储权限后再试；这期间发生的错误可能无法保留。</p>
             <p v-if="errorLogLoading" class="py-4 text-center text-xs" style="color:var(--tx3)">正在读取本机日志…</p>
             <p v-else-if="!errorLogEntries.length" data-moyun-error-log-empty class="py-4 text-center text-xs" style="color:var(--tx3)">暂无错误记录。发生错误后会在这里留下脱敏的诊断信息。</p>
             <div v-else class="max-h-[42vh] overflow-y-auto space-y-2" data-moyun-error-log-list>
-              <article v-for="row in errorLogEntries" :key="row.code" class="p-3 rounded-lg min-w-0" style="background:var(--bg-inset);border:1px solid var(--bd)">
-                <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><code class="text-xs font-bold break-all" style="color:var(--tx)">{{ row.code }}</code><time class="text-[10px]" style="color:var(--tx3)">{{ new Date(row.at).toLocaleString() }}</time></div>
+              <div class="flex items-center justify-between gap-2 px-1"><label class="inline-flex items-center gap-2 min-h-[44px] px-2 text-xs cursor-pointer" style="color:var(--tx2)"><input type="checkbox" data-moyun-error-log-select-all :checked="errorLogEntries.length>0 && selectedErrorLogCodes.length===errorLogEntries.length" aria-label="全选错误日志" @change="toggleAllErrorLogSelection"><span>全选</span></label><span class="text-[10px]" style="color:var(--tx3)">已选 {{ selectedErrorLogCodes.length }} 条</span></div>
+              <article v-for="row in errorLogEntries" :key="row.code" data-moyun-error-log-row class="p-3 rounded-lg min-w-0" style="background:var(--bg-inset);border:1px solid var(--bd)">
+                <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><div class="flex items-center gap-2 min-w-0"><label class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] cursor-pointer"><input type="checkbox" data-moyun-error-log-select :aria-label="'选择错误日志 '+row.code" :checked="selectedErrorLogCodes.includes(row.code)" @change="toggleErrorLogSelection(row.code)"></label><code data-moyun-error-log-code class="text-xs font-bold break-all" style="color:var(--tx)">{{ row.code }}</code></div><div class="flex items-center gap-2 ml-auto"><time class="text-[10px]" style="color:var(--tx3)">{{ new Date(row.at).toLocaleString() }}</time><button type="button" data-moyun-error-log-copy-single class="btn-ghost min-h-[44px] px-3 text-xs" :aria-label="'复制错误日志 '+row.code" @click="copySingleErrorLog(row.code)">复制此条</button></div></div>
                 <div class="mt-1 text-[10px] leading-relaxed break-words" style="color:var(--tx2)">{{ row.module }} · 输入 {{ row.inputChars==null ? '未记录' : row.inputChars+' 字' }} · 请求 {{ row.requestChars==null ? '未记录' : row.requestChars+' 字' }} · 耗时 {{ row.elapsedMs==null ? '未记录' : row.elapsedMs+' ms' }}<span v-if="row.status"> · HTTP {{ row.status }}</span><span v-if="row.line"> · 代码位置 {{ row.line }}:{{ row.column||0 }}</span><span v-if="row.count>1"> · 连续 {{ row.count }} 次</span></div>
               </article>
             </div>
@@ -15903,14 +15904,15 @@ const moyunApp = createApp({
     async function openErrorLogViewer() {
       showErrorLogViewer.value = true;
       errorLogLoading.value = true;
-      try { errorLogEntries.value = await ErrorLog.list(); }
+      try {
+        const rows = await ErrorLog.list();
+        errorLogEntries.value = rows;
+        selectedErrorLogCodes.value = selectedErrorLogCodes.value.filter(code => rows.some(row => row.code === code));
+      }
       finally { errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); errorLogLoading.value = false; }
     }
-    async function copyErrorLogs() {
-      const rows = await ErrorLog.list();
-      errorLogEntries.value = rows;
-      if (!rows.length) { showToast('暂无错误日志可复制', 'info'); return; }
-      const text = ['墨韵错误日志（不含书稿、提示词、密钥、错误原文、堆栈或请求地址）', ...rows.map(row => [
+    function formatErrorLogRows(rows) {
+      return ['墨韵错误日志（不含书稿、提示词、密钥、错误原文、堆栈或请求地址）', ...rows.map(row => [
         '错误代码：' + row.code,
         '时间：' + new Date(row.at).toLocaleString(),
         '类别：' + row.kind,
@@ -15922,6 +15924,10 @@ const moyunApp = createApp({
         'HTTP 状态：' + (row.status == null ? '未记录' : row.status),
         '重复次数：' + row.count
       ].join('\n'))].join('\n\n');
+    }
+    async function copyErrorLogRows(rows, successMessage) {
+      if (!rows.length) { showToast('没有可复制的错误日志', 'info'); return; }
+      const text = formatErrorLogRows(rows);
       try {
         let copied = false;
         try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); copied = true; } } catch {}
@@ -15931,12 +15937,41 @@ const moyunApp = createApp({
           try { area.select(); copied = document.execCommand('copy'); } finally { area.remove(); }
         }
         if (!copied) throw new Error('copy failed');
-        showToast('已复制脱敏错误日志，可连同出错操作一起提交', 'success');
+        showToast(successMessage, 'success');
       } catch { showToast('复制失败，请重试或手动选择日志内容', 'error'); }
+    }
+    async function copyErrorLogs() {
+      const rows = await ErrorLog.list();
+      errorLogEntries.value = rows;
+      await copyErrorLogRows(rows, '已复制全部脱敏错误日志，可连同出错操作一起提交');
+    }
+    async function copySelectedErrorLogs() {
+      const selectedCodes = new Set(selectedErrorLogCodes.value);
+      const rows = await ErrorLog.list();
+      errorLogEntries.value = rows;
+      selectedErrorLogCodes.value = selectedErrorLogCodes.value.filter(code => rows.some(row => row.code === code));
+      const selected = rows.filter(row => selectedCodes.has(row.code));
+      await copyErrorLogRows(selected, '已复制所选 ' + selected.length + ' 条脱敏错误日志');
+    }
+    async function copySingleErrorLog(code) {
+      const rows = await ErrorLog.list();
+      errorLogEntries.value = rows;
+      const row = rows.find(item => item.code === code);
+      if (!row) { showToast('这条错误日志已不存在，请刷新列表', 'info'); return; }
+      await copyErrorLogRows([row], '已复制单条脱敏错误日志');
+    }
+    function toggleErrorLogSelection(code) {
+      selectedErrorLogCodes.value = selectedErrorLogCodes.value.includes(code)
+        ? selectedErrorLogCodes.value.filter(item => item !== code)
+        : [...selectedErrorLogCodes.value, code];
+    }
+    function toggleAllErrorLogSelection() {
+      const allCodes = errorLogEntries.value.map(row => row.code);
+      selectedErrorLogCodes.value = allCodes.length && selectedErrorLogCodes.value.length === allCodes.length ? [] : allCodes;
     }
     function clearErrorLogs() {
       openConfirm({ title:'清空错误日志', message:'将清除当前浏览器中保存的全部错误日志。', confirmText:'清空' }, async () => {
-        const saved = await ErrorLog.clear(); errorLogEntries.value = [];
+        const saved = await ErrorLog.clear(); errorLogEntries.value = []; selectedErrorLogCodes.value = [];
         showToast(saved ? '错误日志已清空' : '清空结果未能保存到本机，请检查浏览器存储后重试', saved ? 'success' : 'error');
       });
     }
@@ -15947,9 +15982,10 @@ const moyunApp = createApp({
     const projectIntro = MOYUN_PROJECT_INTRO;
     const showErrorLogViewer = ref(false);
     const errorLogEntries = ref([]);
+    const selectedErrorLogCodes = ref([]);
     const errorLogLoading = ref(false);
     const errorLogStorageFailed = ref(false);
-    const stopErrorLogSubscription = ErrorLog.subscribe(rows => { errorLogEntries.value = rows; errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); });
+    const stopErrorLogSubscription = ErrorLog.subscribe(rows => { errorLogEntries.value = rows; selectedErrorLogCodes.value = selectedErrorLogCodes.value.filter(code => rows.some(row => row.code === code)); errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); });
     const showWebUpdateAnnouncement = ref(false);
     const webUpdateAnnouncement = ref(MOYUN_FIRST_RUN_GUIDE);
     const webAnnouncementBrowseMode = ref(false);
@@ -51754,7 +51790,7 @@ function getWritingModelLabel() {
       immersiveToolMode, immersivePromptVisible, immersiveWritingRef, immersiveWritingText, immersiveWritingChapterTitle, immersiveWritingWordCount, immersiveDraftStatus, immersiveToolbarHidden, immersiveExpandBusy, immersiveExpandTags, immersiveExpandTagTool, immersiveExpandWhole, immersiveExpandRewrite, immersiveExpandMode, immersiveExpandHint, immersiveExpandParagraphs, immersiveExpandReview, immersiveExpandPrompt, immersiveExpandTarget,
       enterImmersiveWriting, enterImmersiveExpansion, onImmersiveWritingInput, keepImmersiveCaretVisible, saveImmersiveWriting, cancelImmersiveWriting, setImmersiveExpandTagTool, toggleImmersiveExpandTag, immersiveExpandTagLabel, immersiveExpandTagClass, immersiveExpandIsSelected, runImmersiveExpansion, stopImmersiveExpansion, updateImmersiveReview, applyImmersiveExpansion, discardImmersiveExpansion, getImmersiveExpansionRaw, openImmersiveContinue, sendImmersiveContinue, beginImmersiveWritingFromGeneration,
       toast, showToast, dismissToast,
-      showErrorLogViewer, errorLogEntries, errorLogLoading, errorLogStorageFailed, openErrorLogViewer, copyErrorLogs, clearErrorLogs,
+      showErrorLogViewer, errorLogEntries, selectedErrorLogCodes, errorLogLoading, errorLogStorageFailed, openErrorLogViewer, copyErrorLogs, copySelectedErrorLogs, copySingleErrorLog, toggleErrorLogSelection, toggleAllErrorLogSelection, clearErrorLogs,
       showInputPrompt, inputPromptCfg, inputPromptValue, openInputPrompt, cancelInputPrompt, execInputPrompt,
       releaseChannel, projectIntro, showWebUpdateAnnouncement, webUpdateAnnouncement, dismissWebUpdateAnnouncement, openWebUpdateAnnouncement,
       webAnnouncementBrowseMode, webAnnouncementIndex, webAnnouncementScroll, webAnnouncementLive, webAnnouncementCount, latestWebAnnouncement,

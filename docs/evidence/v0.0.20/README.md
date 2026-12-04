@@ -19,6 +19,8 @@
 
 1203错误日志专项证据：error-log-unit.log记录脱敏、分类、保存上限和清空单测5/5；error-log-browser.log记录320px手机与1280px桌面入口、合成HTTP错误、复制脱敏和清空结果；error-log-standard-gate.json为最后分类修正后的10步普通门禁摘要。完整34步浏览器门禁在最后分类修正前全部通过；修正后重新运行错误日志浏览器专项、普通门禁、结构审计、构建和单测。完整限制见V0.0.20_ERROR_LOG_REPORT.md。
 
+1203错误日志复制补充：`error-log-copy-browser.log`记录隔离 Edge 内单条、两条多选及复制全部的结果、未选日志排除和 320/1280px 布局；`error-log-copy-gate-summary.json`为本地 34 步门禁精简结果。浏览器使用合成错误，不包含实际用户日志或书稿。公测部署后的 55 项门禁证据另以 `public-error-log-copy-*` 命名。
+
 1203公测发布证据：`public-error-log-release-gate.json`为整轮 `gate:release` 汇总；`public-error-log-release-results.json`与 `public-error-log-tablet-results.json`分别保留桌面／入口25项与平板30项断言及资源指纹，两个 `.log` 保存执行输出。全部55项通过、失败／跳过均为0。`public-error-log-release-metadata-failure.*`保留仓库元信息回执语言不匹配的测试失败；`public-error-log-release-fetch-failure.*`保留一次浏览器内并发资源读取失败。后续门禁只调整回执来源校验与资源校验执行位置，保留HTTP 200和候选SHA-256断言，没有降低验收要求。功能候选为 `1f77730c914ab0189fc4bdf23226b895c0d47490`，Pages构建 `47268473800` 成功；真实最终提交后的再验收结果见本机 `.ui-check/release-gate/`。
 
 文档回执提交对应的 Pages 构建 `8ada660a51d1fe918a0091504a7b67d5a7927fd8` 成功。其后一次浏览器发布门禁在启动文件并发读取阶段遇到60秒网络超时，整轮如实判失败并保存在 `public-error-log-final-fetch-timeout.*`。随后独立从同一公测 URL 下载8个资源，全部HTTP 200、SHA-256与候选字节一致，耗时约23秒；实测输出见 `public-error-log-resource-fetch-probe.json`。为降低并发请求造成的不稳定，资源校验改为逐个下载、失败时报告具体文件、不自动重试；最终提交后的公测门禁结果记录在本机 `.ui-check/release-gate/`。
