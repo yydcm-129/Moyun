@@ -24,3 +24,5 @@
 文档回执提交对应的 Pages 构建 `8ada660a51d1fe918a0091504a7b67d5a7927fd8` 成功。其后一次浏览器发布门禁在启动文件并发读取阶段遇到60秒网络超时，整轮如实判失败并保存在 `public-error-log-final-fetch-timeout.*`。随后独立从同一公测 URL 下载8个资源，全部HTTP 200、SHA-256与候选字节一致，耗时约23秒；实测输出见 `public-error-log-resource-fetch-probe.json`。为降低并发请求造成的不稳定，资源校验改为逐个下载、失败时报告具体文件、不自动重试；最终提交后的公测门禁结果记录在本机 `.ui-check/release-gate/`。
 
 提交 `166a994c0c29c6ed76666dd9ede36283139b0bd5` 后，对应的逐文件复验明确发现 `assets/js/moyun.js` 单次下载超过60秒并保留在 `public-error-log-moyun-js-timeout.*`。既有隔离浏览器记录显示该主脚本曾耗时约111秒；因此只把这一主脚本的单次下载等待设为180秒，其他文件仍为60秒。没有自动重试，最终 Pages 构建需重新运行完整公测门禁。
+
+最终复验补充：`public-error-log-pre-final-*`记录180秒线上资源超时与桌面/手机入口检查结果；`public-error-log-slow-resource-observation.json`记录同一公测主脚本HTTP 200、2,755,318字节、293,448毫秒，探测未计算SHA，不构成资源匹配结论。`public-error-log-tablet-runner-failure.*`保留固定端口冲突时的真实失败，`public-error-log-tablet-live-dynamic-ports.json`与两张截图记录改为随机CDP/服务端口后的公测平板30/30通过。门禁资源等待现提高到360秒；必须在部署后重跑整套55项，成功日志另行追加。

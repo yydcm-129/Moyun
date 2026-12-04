@@ -1,0 +1,14 @@
+{
+  "observedAt": "2026-12-04",
+  "url": "https://yydcm-129.github.io/Moyun/assets/js/moyun.js?v=5851d43eb5be",
+  "httpStatus": 200,
+  "bytesObserved": 2755318,
+  "downloadMs": 293448,
+  "request": "single direct Node fetch with cache disabled; stream counted only",
+  "localCandidate": {
+    "file": "assets/js/moyun.js",
+    "bytes": 2755318,
+    "sha256": "8b34014d4ce17a513b2ae142a2bcbe2cc2f9a43cb8b93e60f1fc0c37625187dd"
+  },
+  "liveSha256": "not calculated in this diagnostic; final gate must verify it"
+}

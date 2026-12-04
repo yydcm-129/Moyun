@@ -19,7 +19,7 @@ module.exports=async function(c){
    const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
    const files=['index.html',...[...html.matchAll(/<(?:script|link) [^>]*?(?:src|href)="([^"]+)"/g)].map(x=>x[1])];
    assert.ok(files.length>=6,'没有收集到全部启动资源');
-   const rows=[];for(const file of files){try{const timeout=file.includes('assets/js/moyun.js')?180000:60000,response=await fetch(new URL(file,url),{cache:'no-store',signal:AbortSignal.timeout(timeout)}),bytes=Buffer.from(await response.arrayBuffer());rows.push({file,status:response.status,bytes:bytes.byteLength,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});}catch(error){throw Error('启动资源读取失败：'+file+'：'+error.name+' '+error.message);}}
+   const rows=[];for(const file of files){try{const timeout=file.includes('assets/js/moyun.js')?360000:60000,response=await fetch(new URL(file,url),{cache:'no-store',signal:AbortSignal.timeout(timeout)}),bytes=Buffer.from(await response.arrayBuffer());rows.push({file,status:response.status,bytes:bytes.byteLength,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});}catch(error){throw Error('启动资源读取失败：'+file+'：'+error.name+' '+error.message);}}
    for(const row of rows){
     assert.equal(row.status,200,row.file);const file=row.file.split('?')[0].replace(/^[.][/]/,''),local=fs.readFileSync(path.join(root,file));
     // Windows 提交时会标准化换行；线上必须逐字节匹配 Git 中真正发布的文件。
