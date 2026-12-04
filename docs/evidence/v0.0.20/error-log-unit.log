@@ -1,0 +1,13 @@
+✔ 记录 HTTP 状态、模块、字符数和耗时，但不保留请求内容或地址 (9.2222ms)
+✔ 按请求主机和路径分类，不把 OpenAI 请求误认成 NovelAI 生图 (2.4898ms)
+✔ 输入只保留字符数，密码字段不计数；主动 AbortError 不记为失败 (18.5948ms)
+✔ 捕获脚本、Promise、Vue、控制台、资源与网络错误类别 (2.201ms)
+✔ 最多保留最新 50 条，清空后持久记录为空 (9.8097ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 159.8218

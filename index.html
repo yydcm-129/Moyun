@@ -6584,6 +6584,24 @@
             </section>
           </div>
 
+          <section class="p-4 rounded-xl space-y-3" style="background:var(--bg-inset);border:1px solid var(--bd)" data-moyun-error-log-entry>
+            <div><h3 class="text-sm font-bold" style="color:var(--tx)">错误日志查看</h3><p class="mt-1 text-xs leading-relaxed" style="color:var(--tx2)">日志只保存在当前浏览器，最多保留最近 50 条，不会自动上传。只记录错误类别、时间、模块、字符数和耗时；不保存书稿、提示词、密钥、错误原文、堆栈或请求地址。</p></div>
+            <button type="button" data-moyun-error-log-open class="btn-primary min-h-[44px] px-4 text-xs" @click="openErrorLogViewer">{{ showErrorLogViewer ? '刷新错误日志' : '查看错误日志' }}</button>
+          </section>
+
+          <section v-if="showErrorLogViewer" class="p-4 rounded-xl space-y-3" style="background:var(--bg-card);border:1px solid var(--bd)" data-moyun-error-log-viewer aria-label="错误日志列表">
+            <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold" style="color:var(--tx)">最近错误</h3><p class="text-xs mt-1" style="color:var(--tx3)">{{ errorLogEntries.length }} / 50 条 · 复制后可连同错误代码提交给开发者</p></div><div class="flex flex-wrap gap-2"><button type="button" data-moyun-error-log-copy class="btn-ghost min-h-[44px] px-3 text-xs" @click="copyErrorLogs">复制日志</button><button type="button" data-moyun-error-log-clear class="btn-ghost min-h-[44px] px-3 text-xs" @click="clearErrorLogs" :disabled="!errorLogEntries.length">清空</button><button type="button" class="btn-ghost min-h-[44px] px-3 text-xs" @click="showErrorLogViewer=false">收起</button></div></div>
+            <p v-if="errorLogStorageFailed" role="alert" class="text-xs leading-relaxed" style="color:var(--err)">当前浏览器无法读取或保存日志。请检查浏览器存储权限后再试；这期间发生的错误可能无法保留。</p>
+            <p v-if="errorLogLoading" class="py-4 text-center text-xs" style="color:var(--tx3)">正在读取本机日志…</p>
+            <p v-else-if="!errorLogEntries.length" data-moyun-error-log-empty class="py-4 text-center text-xs" style="color:var(--tx3)">暂无错误记录。发生错误后会在这里留下脱敏的诊断信息。</p>
+            <div v-else class="max-h-[42vh] overflow-y-auto space-y-2" data-moyun-error-log-list>
+              <article v-for="row in errorLogEntries" :key="row.code" class="p-3 rounded-lg min-w-0" style="background:var(--bg-inset);border:1px solid var(--bd)">
+                <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><code class="text-xs font-bold break-all" style="color:var(--tx)">{{ row.code }}</code><time class="text-[10px]" style="color:var(--tx3)">{{ new Date(row.at).toLocaleString() }}</time></div>
+                <div class="mt-1 text-[10px] leading-relaxed break-words" style="color:var(--tx2)">{{ row.module }} · 输入 {{ row.inputChars==null ? '未记录' : row.inputChars+' 字' }} · 请求 {{ row.requestChars==null ? '未记录' : row.requestChars+' 字' }} · 耗时 {{ row.elapsedMs==null ? '未记录' : row.elapsedMs+' ms' }}<span v-if="row.status"> · HTTP {{ row.status }}</span><span v-if="row.line"> · 代码位置 {{ row.line }}:{{ row.column||0 }}</span><span v-if="row.count>1"> · 连续 {{ row.count }} 次</span></div>
+              </article>
+            </div>
+          </section>
+
           <section class="p-4 rounded-xl space-y-3" style="background:var(--bg-inset);border:1px solid var(--bd)" data-moyun-announcement-card>
             <div><h3 class="text-sm font-bold" style="color:var(--tx)">更新公告</h3><p class="mt-1 text-xs" style="color:var(--tx2)">查看最新和过往的更新公告</p></div>
             <p class="text-xs leading-relaxed" style="color:var(--tx3)">共 {{ webAnnouncementCount }} 条，最近一条：{{ latestWebAnnouncement.title }}（{{ latestWebAnnouncement.publishedAt }}）</p>
@@ -6968,7 +6986,7 @@
 <!-- PART_1_END -->
 </div><!-- #app 结束 -->
 
-<script src="./assets/js/moyun.js?v=36333c447960"></script>
+<script src="./assets/js/moyun.js?v=5851d43eb5be"></script>
 <!-- PART_1_END -->
 </body>
 </html>

@@ -78,7 +78,8 @@ const WEB_UPDATE_ANNOUNCEMENTS = Object.freeze([
       Object.freeze({key:'memory-cost-guard',title:'补录只总结正文，出错先停下',body:'每次只发送目标章正文，不夹带预设、作者要求或邻章。最多同时处理两章，输出上限可在记忆库调整；参数等请求错误或输出截断会停止本批，半截内容不覆盖完整旧记忆。遇到400，请核对总结连接、文本模型和错误详情，修正后再手动补录。仅有 embedding 的模型不能总结或写正文。'}),
       Object.freeze({key:'generation-wait',title:'思考文字也算响应',body:'普通生成按无字间隔判断超时，空心跳不算文字。开启 Gemini 测试输入后不再自动按无字超时停止，页面显示“已启用测试输入，请耐心等待”，可随时手动停止。总结任务使用独立参数，不继承测试输入。'}),
       Object.freeze({key:'planning-scope',title:'按你选定的范围修改',body:'单章细纲只改本章，单独修改总纲不连带生成卷纲候选；发现衔接风险时以提示告知，是否调整由你决定。明确要求追加剧情并重新分卷时，仍可审阅后应用。白鸟开启期间临时接管并锁定未完模式，关闭后恢复本书原设置。'}),
-      Object.freeze({key:'retained-settings',title:'辅助功能和生图世界书继续保留',body:'“全局设置 → 辅助功能”集中管理补写、阅读、评论、超时和用量等设置；“全局设置 → 生图”尾部继续编辑当前书的生图世界书。角色分类、批量修改和保存性能优化保持可用。历史公告里的增强记忆和向量使用指南不适用于当前页面。'})
+      Object.freeze({key:'retained-settings',title:'辅助功能和生图世界书继续保留',body:'“全局设置 → 辅助功能”集中管理补写、阅读、评论、超时和用量等设置；“全局设置 → 生图”尾部继续编辑当前书的生图世界书。角色分类、批量修改和保存性能优化保持可用。历史公告里的增强记忆和向量使用指南不适用于当前页面。'}),
+      Object.freeze({key:'error-log-viewer',title:'遇到问题时复制脱敏日志',body:'打开“全局设置 → 关于 → 错误日志查看”，复制最近 50 条并连同出错操作提交。日志保存在当前浏览器，不会自动上传；只包含错误代码、时间、模块、字符数、耗时和 HTTP 状态，不包含书稿、提示词、密钥、错误原文、堆栈或请求地址。'})
     ]), acknowledge: '我知道了'
   }),
   Object.freeze({
@@ -1308,9 +1309,9 @@ const DB = (() => {
       }, () => selectValue(key, null));
       return openDB().then(db => new Promise((ok, fail) => {
         const r = db.transaction('kv','readonly').objectStore('kv').get(key);
-        r.onsuccess = () => ok(selectValue(key, r.result));
+        r.onsuccess = () => ok(options?.strict ? r.result : selectValue(key, r.result));
         r.onerror = () => fail(r.error);
-      })).catch(() => selectValue(key, null));
+      })).catch(error => { if (options?.strict) throw error; return selectValue(key, null); });
     },
     saveLibrary(library, revision, credentialsKey, credentials) {
       return openDB().then(db => savePartitionedLibrary(db,library,revision,credentialsKey,credentials)).catch(async error => {
@@ -1339,16 +1340,141 @@ const DB = (() => {
         return backend;
       });
     },
-    set(key, val) {
+    set(key, val, options = {}) {
       return openDB().then(db => new Promise((ok, fail) => {
         const tx = db.transaction('kv','readwrite');
         tx.objectStore('kv').put(val, key);
         tx.oncomplete = ok;
         tx.onerror = () => fail(tx.error);
         tx.onabort = () => fail(tx.error || new Error('IndexedDB 事务被中止'));
-      })).catch(() => { localStorage.setItem('_nw6_' + key, typeof val === 'string' ? val : JSON.stringify(val)); });
+      })).catch(error => { if (options.strict) throw error; localStorage.setItem('_nw6_' + key, typeof val === 'string' ? val : JSON.stringify(val)); });
     }
   };
+})();
+
+/* ──── 本机错误日志（只存固定分类和统计值） ──── */
+const ErrorLog = (() => {
+  const STORAGE_KEY = 'moyun_error_logs_v1';
+  const LIMIT = 50;
+  const MODULES = new Set(['页面运行','界面组件','应用提示','网络请求','AI请求','记忆','生图','连接测试','设置','编辑器']);
+  const VALID_KIND = /^(JS|PROMISE|VUE|CONSOLE|APP|NETWORK|RESOURCE|HTTP_[1-5]\d\d)$/;
+  let entries = [], serial = 0, recentInput = { chars:null, module:'页面运行' }, storageFailed = false;
+  let writeQueue = Promise.resolve();
+  const listeners = new Set();
+  let ready = Promise.resolve(DB.get(STORAGE_KEY, { strict:true })).then(raw => {
+    entries = (Array.isArray(raw) ? raw : []).map(sanitizeEntry).filter(Boolean).slice(0, LIMIT);
+    notify();
+    return entries;
+  }).catch(() => { entries = []; storageFailed = true; notify(); return entries; });
+
+  function boundedNumber(value, max = 1000000000) {
+    if (value == null || value === '') return null;
+    const number = Number(value);
+    return Number.isFinite(number) && number >= 0 ? Math.min(max, Math.floor(number)) : null;
+  }
+  function sanitizeEntry(row) {
+    if (!row || typeof row !== 'object') return null;
+    const kind = String(row.kind || '');
+    const at = Date.parse(row.at);
+    if (!VALID_KIND.test(kind) || !Number.isFinite(at)) return null;
+    const moduleName = MODULES.has(row.module) ? row.module : '页面运行';
+    const code = typeof row.code === 'string' && /^MYE-[A-Z0-9_]+-[a-z0-9]+-[a-z0-9]{1,4}$/.test(row.code) ? row.code : '';
+    if (!code) return null;
+    const status = boundedNumber(row.status, 599);
+    return { code, kind, at:new Date(at).toISOString(), module:moduleName,
+      inputChars:boundedNumber(row.inputChars), requestChars:boundedNumber(row.requestChars),
+      line:boundedNumber(row.line,100000000), column:boundedNumber(row.column,100000000),
+      elapsedMs:boundedNumber(row.elapsedMs, 86400000), status:status && status >= 100 ? status : null,
+      count:Math.max(1, boundedNumber(row.count, 1000000) || 1) };
+  }
+  function snapshot() { return entries.map(row => Object.assign({}, row)); }
+  function notify() { const rows = snapshot(); listeners.forEach(listener => { try { listener(rows); } catch {} }); }
+  function persist() {
+    const rows = snapshot();
+    let saved = false;
+    writeQueue = writeQueue.then(() => DB.set(STORAGE_KEY, rows, { strict:true })).then(() => { saved = true; }, () => { saved = false; });
+    return writeQueue.then(() => { storageFailed = !saved; notify(); return saved; });
+  }
+  function normalizeKind(kind) {
+    const value = String(kind || 'APP');
+    return VALID_KIND.test(value) ? value : 'APP';
+  }
+  function normalizeModule(moduleName) { return MODULES.has(moduleName) ? moduleName : '页面运行'; }
+  function record(event = {}) {
+    return ready.then(() => {
+      const now = Date.now(), kind = normalizeKind(event.kind), moduleName = normalizeModule(event.module || recentInput.module);
+      const status = boundedNumber(event.status, 599);
+      const inputChars = boundedNumber(event.inputChars !== undefined ? event.inputChars : recentInput.chars);
+      const requestChars = boundedNumber(event.requestChars);
+      const line = boundedNumber(event.line,100000000), column = boundedNumber(event.column,100000000);
+      const elapsedMs = boundedNumber(event.elapsedMs, 86400000);
+      const id = now.toString(36) + '-' + (++serial).toString(36);
+      entries.unshift({ code:'MYE-' + kind + '-' + id, kind, at:new Date(now).toISOString(), module:moduleName,
+        inputChars, requestChars, line, column, elapsedMs, status:status && status >= 100 ? status : null, count:1 });
+      if (entries.length > LIMIT) entries.length = LIMIT;
+      notify();
+      return persist();
+    }).catch(() => {});
+  }
+  function moduleFromUrl(url) {
+    let parsed;
+    try { parsed = new URL(String(url || ''), location.href); } catch { parsed = null; }
+    const host = parsed?.hostname?.toLowerCase() || '';
+    const path = parsed?.pathname?.toLowerCase() || String(url || '').toLowerCase();
+    if (path.includes('/embeddings') || path.includes('embedding')) return '记忆';
+    if (/(^|\.)novelai\.net$/.test(host) || /\/(images?|imagegen|image-generation)(\/|$)/.test(path) || path.includes('/ai/generate-image')) return '生图';
+    if (path.includes('/models')) return '连接测试';
+    return 'AI请求';
+  }
+  function trackInput(event) {
+    const target = event && event.target;
+    if (!target) return;
+    const tag = String(target.tagName || '').toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !target.isContentEditable) return;
+    const secretLabel = [target.type, target.name, target.id, target.getAttribute?.('aria-label'), target.getAttribute?.('autocomplete')].filter(Boolean).join(' ').toLowerCase();
+    if (String(target.type || '').toLowerCase() === 'password' || String(target.type || '').toLowerCase() === 'file' || /password|secret|token|api.?key|credential/.test(secretLabel)) {
+      recentInput = { chars:null, module:'设置' }; return;
+    }
+    const value = target.isContentEditable ? (target.textContent || '') : (target.value || '');
+    const moduleName = target.closest?.('[data-moyun-region="settings-modal"]') ? '设置' : (tag === 'TEXTAREA' || target.isContentEditable ? '编辑器' : '页面运行');
+    recentInput = { chars:String(value).length, module:moduleName };
+  }
+  function ignoreAbort(error) { return error && error.name === 'AbortError'; }
+  function install() {
+    document.addEventListener('input', trackInput, true);
+    window.addEventListener('error', event => {
+      record({ kind:event && event.target && event.target !== window ? 'RESOURCE' : 'JS', module:'页面运行', line:event?.lineno, column:event?.colno });
+    }, true);
+    window.addEventListener('unhandledrejection', event => {
+      if (!ignoreAbort(event && event.reason)) record({ kind:'PROMISE', module:'页面运行' });
+    });
+    try {
+      const originalError = console.error.bind(console);
+      console.error = (...args) => { originalError(...args); record({ kind:'CONSOLE', module:recentInput.module }); };
+    } catch {}
+    try {
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = async (input, init = {}) => {
+        const started = performance.now();
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        const moduleName = moduleFromUrl(url);
+        const requestChars = typeof init.body === 'string' ? init.body.length : null;
+        try {
+          const response = await originalFetch(input, init);
+          if (!response.ok) record({ kind:'HTTP_' + response.status, status:response.status, module:moduleName, requestChars, elapsedMs:performance.now() - started });
+          return response;
+        } catch (error) {
+          if (!ignoreAbort(error)) record({ kind:'NETWORK', module:moduleName, requestChars, elapsedMs:performance.now() - started });
+          throw error;
+        }
+      };
+    } catch {}
+  }
+  async function list() { await ready; return snapshot(); }
+  async function clear() { await ready; entries = []; notify(); return persist(); }
+  function subscribe(listener) { listeners.add(listener); listener(snapshot()); return () => listeners.delete(listener); }
+  install();
+  return { record, list, clear, subscribe, limit:LIMIT, isStorageAvailable:() => !storageFailed };
 })();
 
 
@@ -1663,7 +1789,7 @@ const ChapterEditor = {
     <div class="inline-image-editor" v-html="renderImages(ch, idx)"></div>
   </div>`
 };
-createApp({
+const moyunApp = createApp({
   directives: { 'moyun-tip': MoyunTip },
   components: { ReviewPanel, BranchPanel, MaterialList, TeamBlockCard, ChapterEditor },
   setup() {
@@ -6621,16 +6747,62 @@ createApp({
     function showToast(msg, type = 'info', persistent = false) {
       clearTimeout(_toastTimer);
       toast.value = { show: true, message: msg, type };
+      if (type === 'error') ErrorLog.record({ kind:'APP', module:'应用提示' });
       // 中文注释：错误与警告按长度延长停留（上限 8 秒），给用户读完的时间；其余类型保持 2.5 秒。
       const duration = (type === 'error' || type === 'warn' || type === 'warning') ? Math.min(8000, 2500 + String(msg || '').length * 40) : 2500;
       if (!persistent) _toastTimer = setTimeout(() => { toast.value.show = false; }, duration);
     }
     function dismissToast() { clearTimeout(_toastTimer); toast.value.show = false; }
+    async function openErrorLogViewer() {
+      showErrorLogViewer.value = true;
+      errorLogLoading.value = true;
+      try { errorLogEntries.value = await ErrorLog.list(); }
+      finally { errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); errorLogLoading.value = false; }
+    }
+    async function copyErrorLogs() {
+      const rows = await ErrorLog.list();
+      errorLogEntries.value = rows;
+      if (!rows.length) { showToast('暂无错误日志可复制', 'info'); return; }
+      const text = ['墨韵错误日志（不含书稿、提示词、密钥、错误原文、堆栈或请求地址）', ...rows.map(row => [
+        '错误代码：' + row.code,
+        '时间：' + new Date(row.at).toLocaleString(),
+        '类别：' + row.kind,
+        '模块：' + row.module,
+        '输入字符数：' + (row.inputChars == null ? '未记录' : row.inputChars),
+        '请求字符数：' + (row.requestChars == null ? '未记录' : row.requestChars),
+        '耗时毫秒：' + (row.elapsedMs == null ? '未记录' : row.elapsedMs),
+        '代码位置：' + (row.line == null ? '未记录' : row.line + ':' + (row.column || 0)),
+        'HTTP 状态：' + (row.status == null ? '未记录' : row.status),
+        '重复次数：' + row.count
+      ].join('\n'))].join('\n\n');
+      try {
+        let copied = false;
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); copied = true; } } catch {}
+        if (!copied) {
+          const area = document.createElement('textarea'); area.value = text; area.setAttribute('readonly','');
+          area.style.position = 'fixed'; area.style.opacity = '0'; document.body.appendChild(area);
+          try { area.select(); copied = document.execCommand('copy'); } finally { area.remove(); }
+        }
+        if (!copied) throw new Error('copy failed');
+        showToast('已复制脱敏错误日志，可连同出错操作一起提交', 'success');
+      } catch { showToast('复制失败，请重试或手动选择日志内容', 'error'); }
+    }
+    function clearErrorLogs() {
+      openConfirm({ title:'清空错误日志', message:'将清除当前浏览器中保存的全部错误日志。', confirmText:'清空' }, async () => {
+        const saved = await ErrorLog.clear(); errorLogEntries.value = [];
+        showToast(saved ? '错误日志已清空' : '清空结果未能保存到本机，请检查浏览器存储后重试', saved ? 'success' : 'error');
+      });
+    }
 
     /* 确认弹窗 */
     const showConfirm = ref(false);
     const confirmCfg = ref({ title: '', message: '', confirmText: '确认' });
     const projectIntro = MOYUN_PROJECT_INTRO;
+    const showErrorLogViewer = ref(false);
+    const errorLogEntries = ref([]);
+    const errorLogLoading = ref(false);
+    const errorLogStorageFailed = ref(false);
+    const stopErrorLogSubscription = ErrorLog.subscribe(rows => { errorLogEntries.value = rows; errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); });
     const showWebUpdateAnnouncement = ref(false);
     const webUpdateAnnouncement = ref(MOYUN_FIRST_RUN_GUIDE);
     const webAnnouncementBrowseMode = ref(false);
@@ -42394,6 +42566,7 @@ function getWritingModelLabel() {
     }
 
     onUnmounted(() => {
+      stopErrorLogSubscription();
       resetReaderScrollNav();
       stopActiveGeneration('unmount');
       cancelSuggestionRun('unmount');
@@ -42434,6 +42607,7 @@ function getWritingModelLabel() {
       immersiveToolMode, immersivePromptVisible, immersiveWritingRef, immersiveWritingText, immersiveWritingChapterTitle, immersiveWritingWordCount, immersiveDraftStatus, immersiveToolbarHidden, immersiveExpandBusy, immersiveExpandTags, immersiveExpandTagTool, immersiveExpandWhole, immersiveExpandRewrite, immersiveExpandMode, immersiveExpandHint, immersiveExpandParagraphs, immersiveExpandReview, immersiveExpandPrompt, immersiveExpandTarget,
       enterImmersiveWriting, enterImmersiveExpansion, onImmersiveWritingInput, keepImmersiveCaretVisible, saveImmersiveWriting, cancelImmersiveWriting, setImmersiveExpandTagTool, toggleImmersiveExpandTag, immersiveExpandTagLabel, immersiveExpandTagClass, immersiveExpandIsSelected, runImmersiveExpansion, stopImmersiveExpansion, updateImmersiveReview, applyImmersiveExpansion, discardImmersiveExpansion, getImmersiveExpansionRaw, openImmersiveContinue, sendImmersiveContinue, beginImmersiveWritingFromGeneration,
       toast, showToast, dismissToast,
+      showErrorLogViewer, errorLogEntries, errorLogLoading, errorLogStorageFailed, openErrorLogViewer, copyErrorLogs, clearErrorLogs,
       showInputPrompt, inputPromptCfg, inputPromptValue, openInputPrompt, cancelInputPrompt, execInputPrompt,
       releaseChannel, projectIntro, showWebUpdateAnnouncement, webUpdateAnnouncement, dismissWebUpdateAnnouncement, openWebUpdateAnnouncement,
       webAnnouncementBrowseMode, webAnnouncementIndex, webAnnouncementScroll, webAnnouncementLive, webAnnouncementCount, latestWebAnnouncement,
@@ -42701,4 +42875,9 @@ function getWritingModelLabel() {
     };
 
   }
-}).mount('#app');
+});
+moyunApp.config.errorHandler = (error, instance, info) => {
+  ErrorLog.record({ kind:'VUE', module:'界面组件' });
+  try { console.error('[Vue error]', error, info); } catch {}
+};
+moyunApp.mount('#app');

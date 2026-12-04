@@ -16,3 +16,5 @@
 证据反映本机Edge对公测HTTPS的模拟视口和mock请求；不会证明真实服务商、iOS/厂商真机或用户200.7MB备份。
 
 `public-postdocs-gate-prior-failure.json/.log`保留回执提交后的文件指纹CDP超时；`public-postdocs-release-gate.json`记录并行读取修正后的整轮55/55通过。`public-postdocs-release-results.json`、`public-postdocs-tablet-results.json`及对应`.log`分别保存入口25项和平板30项的详细证据，实际线上基准为`0f2805794371c87f62679a1c5691737eaa01d5a7`，8个资源均匹配Git字节。最终收尾提交的部署回执另保留在本机`.ui-check/release-gate/`并随最终交付说明引用。
+
+1203错误日志专项证据：error-log-unit.log记录脱敏、分类、保存上限和清空单测5/5；error-log-browser.log记录320px手机与1280px桌面入口、合成HTTP错误、复制脱敏和清空结果；error-log-standard-gate.json为最后分类修正后的10步普通门禁摘要。完整34步浏览器门禁在最后分类修正前全部通过；修正后重新运行错误日志浏览器专项、普通门禁、结构审计、构建和单测。完整限制见V0.0.20_ERROR_LOG_REPORT.md。

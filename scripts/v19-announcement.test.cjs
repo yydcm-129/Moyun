@@ -15,8 +15,8 @@ function app(seen = {}, width = 360, singleNotice = false) {
   const records = new Map(Object.entries(seen));
   const storage = {getItem:key=>records.get(key) ?? null,setItem:(key,value)=>records.set(key,value)};
   const testConstants = singleNotice ? constants.slice(0, constants.indexOf('const WEB_UPDATE_ANNOUNCEMENTS =')) + 'const WEB_UPDATE_ANNOUNCEMENTS = [' + JSON.stringify(list[0]) + '];const WEB_UPDATE_ANNOUNCEMENT = WEB_UPDATE_ANNOUNCEMENTS[0];' + constants.slice(constants.indexOf('const WEB_UPDATE_ANNOUNCEMENT_SEEN_KEY =')) : constants;
-  const state = new Function('ref', 'computed', 'nextTick', 'localStorage', 'window', testConstants + setup + ';return {openWebUpdateAnnouncement,dismissWebUpdateAnnouncement,getPendingWebAnnouncement,viewEarlierAnnouncement,viewNewerAnnouncement,startWebAnnouncementSwipe,finishWebAnnouncementSwipe,webUpdateAnnouncement,webAnnouncementBrowseMode,webAnnouncementIndex,webAnnouncementScroll,webAnnouncementLive,showWebUpdateAnnouncement,isFirstRunGuide,canViewEarlierAnnouncement,canViewNewerAnnouncement};')(
-    value=>({value}), getter=>({get value(){return getter();}}), callback=>callback?.(), storage, {innerWidth:width}
+  const state = new Function('ref', 'computed', 'nextTick', 'localStorage', 'window', 'ErrorLog', testConstants + setup + ';return {openWebUpdateAnnouncement,dismissWebUpdateAnnouncement,getPendingWebAnnouncement,viewEarlierAnnouncement,viewNewerAnnouncement,startWebAnnouncementSwipe,finishWebAnnouncementSwipe,webUpdateAnnouncement,webAnnouncementBrowseMode,webAnnouncementIndex,webAnnouncementScroll,webAnnouncementLive,showWebUpdateAnnouncement,isFirstRunGuide,canViewEarlierAnnouncement,canViewNewerAnnouncement};')(
+    value=>({value}), getter=>({get value(){return getter();}}), callback=>callback?.(), storage, {innerWidth:width}, {subscribe:()=>()=>{},record:()=>{}}
   );
   return {state,records};
 }
