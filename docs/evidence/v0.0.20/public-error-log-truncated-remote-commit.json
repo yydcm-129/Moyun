@@ -1,0 +1,42 @@
+{
+    "repository":  "yydcm-129/Moyun",
+    "badCommit":  "465424ab8ecfdbe8f3de5a9a8954cdd6bffbea15",
+    "badTree":  "7cf2d1ec62648162544651944453b56d2b3c75da",
+    "parent":  "fe793620dc513a7afc1732923dcf33b73f7673f7",
+    "pagesWorkflow":  {
+                          "conclusion":  "failure",
+                          "runNumber":  51,
+                          "runId":  47287750683
+                      },
+    "observed":  [
+                     {
+                         "deletions":  276,
+                         "path":  "docs/HANDOFF.md"
+                     },
+                     {
+                         "deletions":  207,
+                         "path":  "scripts/v19-outline-review-browser.cjs"
+                     },
+                     {
+                         "deletions":  74,
+                         "path":  "scripts/v19-release-smoke.cjs"
+                     },
+                     {
+                         "path":  "docs/evidence/v0.0.20/public-error-log-tablet-live-dark.png",
+                         "badBytes":  5000,
+                         "expectedBytes":  165914
+                     },
+                     {
+                         "path":  "docs/evidence/v0.0.20/public-error-log-tablet-live-light.png",
+                         "badBytes":  5000,
+                         "expectedBytes":  169529
+                     }
+                 ],
+    "repairCommits":  [
+                          "284c8c8bd3d6e228d8a7bc4d222b7fae78ed1ce2",
+                          "5ecf2634e8b9f0b544857381fe52c5334064845f",
+                          "dbb0e68da14caf4b01bbaccce96e0c152b7091bc"
+                      ],
+    "restoredTree":  "fd3d98e554aebac7a1e59ee1c2d1e3dc4a3938f8",
+    "method":  "fast-forward repair commits; no history rewrite or force push"
+}

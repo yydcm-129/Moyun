@@ -1,0 +1,23 @@
+{
+  "generatedAt": "2026-12-04T08:06:28.928Z",
+  "commit": "e24366f8dc5a7371f271e82ce91659748ae41463",
+  "passed": false,
+  "selected": "public",
+  "results": [
+    {
+      "site": "public",
+      "url": "https://yydcm-129.github.io/Moyun/",
+      "mode": "release",
+      "command": "node scripts/v19-outline-review-browser.cjs --release-smoke --url https://yydcm-129.github.io/Moyun/ --repo-metadata .ui-check/release-gate/repo-metadata.json",
+      "passed": false,
+      "exitCode": 1,
+      "error": null,
+      "seconds": 116.8,
+      "checks": 1
+    }
+  ],
+  "notCovered": [
+    "模拟视口不能代替 iOS 与厂商真机",
+    "不调用真实模型；Pages 来源和构建 SHA 另以 GitHub 回执核对"
+  ]
+}
