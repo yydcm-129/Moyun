@@ -2160,3 +2160,20 @@ img[role="button"]:focus-visible {
 }
 @media(max-width:767px){.moyun-mobile-header,#moyun-sidebar{top:var(--moyun-visual-viewport-top,0px)!important}#moyun-sidebar{bottom:auto;height:var(--moyun-visual-viewport-height,100dvh)}}
 @media(min-width:600px) and (max-width:767px){.moyun-composer-controls,.moyun-composer-icon-row{grid-column:auto}}
+
+/* 手机细纲详情：标题、分支和操作收在同一行，为细纲正文留出可视空间。 */
+@media(max-width:767px){
+  [data-moyun-workbench="detailed-outline"] .moyun-wb-header{gap:6px;padding:5px 8px}
+  [data-moyun-workbench="detailed-outline"] .moyun-wb-heading{flex:1 1 auto;flex-direction:row;align-items:center;gap:6px}
+  [data-moyun-workbench="detailed-outline"] .moyun-wb-title{flex:0 0 auto;font-size:15px;white-space:nowrap}
+  [data-moyun-workbench="detailed-outline"] .moyun-wb-subtitle{display:none}
+  [data-moyun-workbench="detailed-outline"] .moyun-wb-heading [data-branch-entry]{flex:0 1 auto;min-width:0;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 7px!important}
+  [data-moyun-workbench="detailed-outline"] .moyun-wb-header-actions{flex:0 0 auto;flex-wrap:nowrap;gap:4px}
+  [data-moyun-workbench="detailed-outline"] .moyun-wb-back-writing{min-height:44px;padding:0 8px;font-size:11px;white-space:nowrap}
+  [data-moyun-workbench="detailed-outline"] .moyun-wb-icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar{gap:5px;padding:4px 8px!important}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-range-hint{display:none}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar .moyun-wb-mode-tabs{margin-left:0}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-textarea{font-size:15px!important;line-height:1.65!important}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-reading{font-size:15px}
+}

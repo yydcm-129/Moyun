@@ -10,7 +10,7 @@
 <script src="./assets/vendor/tailwind-3.4.17.js" defer></script>
 <script src="./assets/vendor/marked.umd.js"></script>
 <script src="./assets/vendor/diff_match_patch.js"></script>
-<link rel="stylesheet" href="./assets/css/moyun.css?v=0748df90a71f">
+<link rel="stylesheet" href="./assets/css/moyun.css?v=17e7a20dd237">
 </head>
 
 <body class="flex overflow-hidden">
@@ -2115,12 +2115,14 @@
         <option :value="5">5章</option>
         <option :value="10">10章</option>
       </select>
-      <span class="moyun-do-compact-label font-bold ml-1" style="color:var(--tx3)">请求</span>
-      <select v-model="settings.outlineRequestMode" @change="saveData()" class="input-field" style="width:76px;height:26px;padding:0 4px;font-size:12px">
-        <option value="auto">自动</option>
-        <option value="stream">流式</option>
-        <option value="nonstream">非流式</option>
-      </select>
+      <span class="moyun-do-request-control inline-flex items-center gap-1 shrink-0">
+        <span class="moyun-do-compact-label font-bold" style="color:var(--tx3)">请求</span>
+        <select v-model="settings.outlineRequestMode" @change="saveData()" class="input-field" style="width:76px;height:26px;padding:0 4px;font-size:12px">
+          <option value="auto">自动</option>
+          <option value="stream">流式</option>
+          <option value="nonstream">非流式</option>
+        </select>
+      </span>
       <label class="moyun-do-only-empty flex items-center gap-1 text-[10px]" style="color:var(--tx3)">
         <input type="checkbox" v-model="settings.detailedOutlineOnlyEmpty" @change="saveData()">只补空白
       </label>

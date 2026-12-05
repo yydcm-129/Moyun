@@ -57,6 +57,7 @@ async function main(){
     c=await require('./v16-r2-browser-session.cjs').connect(cdp,base);
     await c.send('Emulation.setFocusEmulationEnabled',{enabled:true});
     await c.send('Page.bringToFront');
+    if(process.argv.includes('--detailed-outline-mobile'))await c.send('Emulation.setDeviceMetricsOverride',{width:320,height:740,deviceScaleFactor:1,mobile:true});
     await c.navigate();
     await c.ev(()=>{window.__s=document.querySelector('#app').__vue_app__._instance.proxy.$.setupState;});
     if(process.argv.includes('--ai-input-retention')){await require('./v19-ai-input-retention-browser.cjs')(c);return;}
@@ -67,6 +68,7 @@ async function main(){
     if(process.argv.includes('--reader-onekey')){await require('./v19-reader-onekey-browser.cjs')(c);return;}
     if(process.argv.includes('--release-smoke')){await require('./v19-release-smoke.cjs')(c);return;}
     if(process.argv.includes('--mobile-layout')){await require('./v19-mobile-layout-browser.cjs')(c);return;}
+    if(process.argv.includes('--detailed-outline-mobile')){await require('./v20-detailed-outline-mobile-browser.cjs')(c);return;}
     if(process.argv.includes('--planning-recovery')){await require('./v19-planning-recovery-browser.cjs')(c);return;}
     if(process.argv.includes('--manual-planning')){await require('./v19-manual-planning-browser.cjs')(c);return;}
     if(process.argv.includes('--volume-classification')){await require('./v19-volume-classification-browser.cjs')(c);return;}

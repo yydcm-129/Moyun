@@ -1,0 +1,889 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "320x740-light细纲标题栏、展开字体与编辑区域",
+      "data": {
+        "exists": true,
+        "expanded": true,
+        "header": {
+          "x": 0,
+          "y": 56,
+          "width": 320,
+          "height": 57,
+          "top": 56,
+          "right": 320,
+          "bottom": 113,
+          "left": 0
+        },
+        "heading": {
+          "x": 8,
+          "y": 61,
+          "width": 199,
+          "height": 46,
+          "top": 61,
+          "right": 207,
+          "bottom": 107,
+          "left": 8
+        },
+        "title": {
+          "x": 8,
+          "y": 75,
+          "width": 60,
+          "height": 18,
+          "top": 75,
+          "right": 68,
+          "bottom": 93,
+          "left": 8
+        },
+        "branch": {
+          "x": 74,
+          "y": 61,
+          "width": 60.53125,
+          "height": 46,
+          "top": 61,
+          "right": 134.53125,
+          "bottom": 107,
+          "left": 74
+        },
+        "actions": {
+          "x": 213,
+          "y": 61,
+          "width": 99,
+          "height": 44,
+          "top": 61,
+          "right": 312,
+          "bottom": 105,
+          "left": 213
+        },
+        "back": {
+          "x": 213,
+          "y": 61,
+          "width": 51,
+          "height": 44,
+          "top": 61,
+          "right": 264,
+          "bottom": 105,
+          "left": 213
+        },
+        "close": {
+          "x": 268,
+          "y": 61,
+          "width": 44,
+          "height": 44,
+          "top": 61,
+          "right": 312,
+          "bottom": 105,
+          "left": 268
+        },
+        "range": {
+          "x": 0,
+          "y": 113,
+          "width": 320,
+          "height": 115,
+          "top": 113,
+          "right": 320,
+          "bottom": 228,
+          "left": 0
+        },
+        "request": {
+          "control": {
+            "x": 8,
+            "y": 148,
+            "width": 104,
+            "height": 26,
+            "top": 148,
+            "right": 112,
+            "bottom": 174,
+            "left": 8
+          },
+          "label": {
+            "x": 8,
+            "y": 153,
+            "width": 24,
+            "height": 16,
+            "top": 153,
+            "right": 32,
+            "bottom": 169,
+            "left": 8
+          },
+          "select": {
+            "x": 36,
+            "y": 148,
+            "width": 76,
+            "height": 26,
+            "top": 148,
+            "right": 112,
+            "bottom": 174,
+            "left": 36
+          }
+        },
+        "textarea": {
+          "x": 27,
+          "y": 318.6875,
+          "width": 262,
+          "height": 218,
+          "top": 318.6875,
+          "right": 289,
+          "bottom": 536.6875,
+          "left": 27
+        },
+        "scroll": {
+          "x": 0,
+          "y": 256,
+          "width": 320,
+          "height": 344,
+          "top": 256,
+          "right": 320,
+          "bottom": 600,
+          "left": 0
+        },
+        "font": "15px",
+        "subtitle": "none",
+        "overflow": false,
+        "viewport": {
+          "width": 320,
+          "height": 740
+        }
+      }
+    },
+    {
+      "name": "320px 手机编辑细纲正文",
+      "data": {
+        "characters": 10
+      }
+    },
+    {
+      "name": "360x740-dark细纲标题栏、展开字体与编辑区域",
+      "data": {
+        "exists": true,
+        "expanded": true,
+        "header": {
+          "x": 0,
+          "y": 56,
+          "width": 360,
+          "height": 57,
+          "top": 56,
+          "right": 360,
+          "bottom": 113,
+          "left": 0
+        },
+        "heading": {
+          "x": 8,
+          "y": 61,
+          "width": 239,
+          "height": 46,
+          "top": 61,
+          "right": 247,
+          "bottom": 107,
+          "left": 8
+        },
+        "title": {
+          "x": 8,
+          "y": 75,
+          "width": 60,
+          "height": 18,
+          "top": 75,
+          "right": 68,
+          "bottom": 93,
+          "left": 8
+        },
+        "branch": {
+          "x": 74,
+          "y": 61,
+          "width": 60.53125,
+          "height": 46,
+          "top": 61,
+          "right": 134.53125,
+          "bottom": 107,
+          "left": 74
+        },
+        "actions": {
+          "x": 253,
+          "y": 61,
+          "width": 99,
+          "height": 44,
+          "top": 61,
+          "right": 352,
+          "bottom": 105,
+          "left": 253
+        },
+        "back": {
+          "x": 253,
+          "y": 61,
+          "width": 51,
+          "height": 44,
+          "top": 61,
+          "right": 304,
+          "bottom": 105,
+          "left": 253
+        },
+        "close": {
+          "x": 308,
+          "y": 61,
+          "width": 44,
+          "height": 44,
+          "top": 61,
+          "right": 352,
+          "bottom": 105,
+          "left": 308
+        },
+        "range": {
+          "x": 0,
+          "y": 113,
+          "width": 360,
+          "height": 125,
+          "top": 113,
+          "right": 360,
+          "bottom": 238,
+          "left": 0
+        },
+        "request": {
+          "control": {
+            "x": 8,
+            "y": 157,
+            "width": 104,
+            "height": 26,
+            "top": 157,
+            "right": 112,
+            "bottom": 183,
+            "left": 8
+          },
+          "label": {
+            "x": 8,
+            "y": 162,
+            "width": 24,
+            "height": 16,
+            "top": 162,
+            "right": 32,
+            "bottom": 178,
+            "left": 8
+          },
+          "select": {
+            "x": 36,
+            "y": 157,
+            "width": 76,
+            "height": 26,
+            "top": 157,
+            "right": 112,
+            "bottom": 183,
+            "left": 36
+          }
+        },
+        "textarea": {
+          "x": 27,
+          "y": 324.1875,
+          "width": 302,
+          "height": 218,
+          "top": 324.1875,
+          "right": 329,
+          "bottom": 542.1875,
+          "left": 27
+        },
+        "scroll": {
+          "x": 0,
+          "y": 266,
+          "width": 360,
+          "height": 334,
+          "top": 266,
+          "right": 360,
+          "bottom": 600,
+          "left": 0
+        },
+        "font": "15px",
+        "subtitle": "none",
+        "overflow": false,
+        "viewport": {
+          "width": 360,
+          "height": 740
+        }
+      }
+    },
+    {
+      "name": "390x844-light细纲标题栏、展开字体与编辑区域",
+      "data": {
+        "exists": true,
+        "expanded": true,
+        "header": {
+          "x": 0,
+          "y": 56,
+          "width": 390,
+          "height": 57,
+          "top": 56,
+          "right": 390,
+          "bottom": 113,
+          "left": 0
+        },
+        "heading": {
+          "x": 8,
+          "y": 61,
+          "width": 269,
+          "height": 46,
+          "top": 61,
+          "right": 277,
+          "bottom": 107,
+          "left": 8
+        },
+        "title": {
+          "x": 8,
+          "y": 75,
+          "width": 60,
+          "height": 18,
+          "top": 75,
+          "right": 68,
+          "bottom": 93,
+          "left": 8
+        },
+        "branch": {
+          "x": 74,
+          "y": 61,
+          "width": 60.53125,
+          "height": 46,
+          "top": 61,
+          "right": 134.53125,
+          "bottom": 107,
+          "left": 74
+        },
+        "actions": {
+          "x": 283,
+          "y": 61,
+          "width": 99,
+          "height": 44,
+          "top": 61,
+          "right": 382,
+          "bottom": 105,
+          "left": 283
+        },
+        "back": {
+          "x": 283,
+          "y": 61,
+          "width": 51,
+          "height": 44,
+          "top": 61,
+          "right": 334,
+          "bottom": 105,
+          "left": 283
+        },
+        "close": {
+          "x": 338,
+          "y": 61,
+          "width": 44,
+          "height": 44,
+          "top": 61,
+          "right": 382,
+          "bottom": 105,
+          "left": 338
+        },
+        "range": {
+          "x": 0,
+          "y": 113,
+          "width": 390,
+          "height": 125,
+          "top": 113,
+          "right": 390,
+          "bottom": 238,
+          "left": 0
+        },
+        "request": {
+          "control": {
+            "x": 8,
+            "y": 157,
+            "width": 104,
+            "height": 26,
+            "top": 157,
+            "right": 112,
+            "bottom": 183,
+            "left": 8
+          },
+          "label": {
+            "x": 8,
+            "y": 162,
+            "width": 24,
+            "height": 16,
+            "top": 162,
+            "right": 32,
+            "bottom": 178,
+            "left": 8
+          },
+          "select": {
+            "x": 36,
+            "y": 157,
+            "width": 76,
+            "height": 26,
+            "top": 157,
+            "right": 112,
+            "bottom": 183,
+            "left": 36
+          }
+        },
+        "textarea": {
+          "x": 27,
+          "y": 375.6875,
+          "width": 332,
+          "height": 218,
+          "top": 375.6875,
+          "right": 359,
+          "bottom": 593.6875,
+          "left": 27
+        },
+        "scroll": {
+          "x": 0,
+          "y": 266,
+          "width": 390,
+          "height": 438,
+          "top": 266,
+          "right": 390,
+          "bottom": 704,
+          "left": 0
+        },
+        "font": "15px",
+        "subtitle": "none",
+        "overflow": false,
+        "viewport": {
+          "width": 390,
+          "height": 844
+        }
+      }
+    },
+    {
+      "name": "768x1024-dark细纲标题栏、展开字体与编辑区域",
+      "data": {
+        "exists": true,
+        "expanded": true,
+        "header": {
+          "x": 384,
+          "y": 0,
+          "width": 384,
+          "height": 99.984375,
+          "top": 0,
+          "right": 768,
+          "bottom": 99.984375,
+          "left": 384
+        },
+        "heading": {
+          "x": 400,
+          "y": 12,
+          "width": 220,
+          "height": 74.984375,
+          "top": 12,
+          "right": 620,
+          "bottom": 86.984375,
+          "left": 400
+        },
+        "title": {
+          "x": 400,
+          "y": 12,
+          "width": 220,
+          "height": 21.59375,
+          "top": 12,
+          "right": 620,
+          "bottom": 33.59375,
+          "left": 400
+        },
+        "branch": {
+          "x": 400,
+          "y": 35.59375,
+          "width": 220,
+          "height": 34,
+          "top": 35.59375,
+          "right": 620,
+          "bottom": 69.59375,
+          "left": 400
+        },
+        "actions": {
+          "x": 651,
+          "y": 31.484375,
+          "width": 101,
+          "height": 36,
+          "top": 31.484375,
+          "right": 752,
+          "bottom": 67.484375,
+          "left": 651
+        },
+        "back": {
+          "x": 651,
+          "y": 31.484375,
+          "width": 58,
+          "height": 36,
+          "top": 31.484375,
+          "right": 709,
+          "bottom": 67.484375,
+          "left": 651
+        },
+        "close": {
+          "x": 716,
+          "y": 31.484375,
+          "width": 36,
+          "height": 36,
+          "top": 31.484375,
+          "right": 752,
+          "bottom": 67.484375,
+          "left": 716
+        },
+        "range": {
+          "x": 384,
+          "y": 99.984375,
+          "width": 384,
+          "height": 159,
+          "top": 99.984375,
+          "right": 768,
+          "bottom": 258.984375,
+          "left": 384
+        },
+        "request": {
+          "control": {
+            "x": 400,
+            "y": 150.984375,
+            "width": 104,
+            "height": 26,
+            "top": 150.984375,
+            "right": 504,
+            "bottom": 176.984375,
+            "left": 400
+          },
+          "label": {
+            "x": 400,
+            "y": 155.984375,
+            "width": 24,
+            "height": 16,
+            "top": 155.984375,
+            "right": 424,
+            "bottom": 171.984375,
+            "left": 400
+          },
+          "select": {
+            "x": 428,
+            "y": 150.984375,
+            "width": 76,
+            "height": 26,
+            "top": 150.984375,
+            "right": 504,
+            "bottom": 176.984375,
+            "left": 428
+          }
+        },
+        "textarea": {
+          "x": 415,
+          "y": 444.671875,
+          "width": 318,
+          "height": 223,
+          "top": 444.671875,
+          "right": 733,
+          "bottom": 667.671875,
+          "left": 415
+        },
+        "scroll": {
+          "x": 384,
+          "y": 286.984375,
+          "width": 384,
+          "height": 538.015625,
+          "top": 286.984375,
+          "right": 768,
+          "bottom": 825,
+          "left": 384
+        },
+        "font": "14.5px",
+        "subtitle": "block",
+        "overflow": false,
+        "viewport": {
+          "width": 768,
+          "height": 1024
+        }
+      }
+    },
+    {
+      "name": "1024x1366-light细纲标题栏、展开字体与编辑区域",
+      "data": {
+        "exists": true,
+        "expanded": true,
+        "header": {
+          "x": 384,
+          "y": 0,
+          "width": 640,
+          "height": 99.984375,
+          "top": 0,
+          "right": 1024,
+          "bottom": 99.984375,
+          "left": 384
+        },
+        "heading": {
+          "x": 400,
+          "y": 12,
+          "width": 220,
+          "height": 74.984375,
+          "top": 12,
+          "right": 620,
+          "bottom": 86.984375,
+          "left": 400
+        },
+        "title": {
+          "x": 400,
+          "y": 12,
+          "width": 220,
+          "height": 21.59375,
+          "top": 12,
+          "right": 620,
+          "bottom": 33.59375,
+          "left": 400
+        },
+        "branch": {
+          "x": 400,
+          "y": 35.59375,
+          "width": 220,
+          "height": 34,
+          "top": 35.59375,
+          "right": 620,
+          "bottom": 69.59375,
+          "left": 400
+        },
+        "actions": {
+          "x": 907,
+          "y": 31.484375,
+          "width": 101,
+          "height": 36,
+          "top": 31.484375,
+          "right": 1008,
+          "bottom": 67.484375,
+          "left": 907
+        },
+        "back": {
+          "x": 907,
+          "y": 31.484375,
+          "width": 58,
+          "height": 36,
+          "top": 31.484375,
+          "right": 965,
+          "bottom": 67.484375,
+          "left": 907
+        },
+        "close": {
+          "x": 972,
+          "y": 31.484375,
+          "width": 36,
+          "height": 36,
+          "top": 31.484375,
+          "right": 1008,
+          "bottom": 67.484375,
+          "left": 972
+        },
+        "range": {
+          "x": 384,
+          "y": 99.984375,
+          "width": 640,
+          "height": 119,
+          "top": 99.984375,
+          "right": 1024,
+          "bottom": 218.984375,
+          "left": 384
+        },
+        "request": {
+          "control": {
+            "x": 700,
+            "y": 107.984375,
+            "width": 104,
+            "height": 26,
+            "top": 107.984375,
+            "right": 804,
+            "bottom": 133.984375,
+            "left": 700
+          },
+          "label": {
+            "x": 700,
+            "y": 112.984375,
+            "width": 24,
+            "height": 16,
+            "top": 112.984375,
+            "right": 724,
+            "bottom": 128.984375,
+            "left": 700
+          },
+          "select": {
+            "x": 728,
+            "y": 107.984375,
+            "width": 76,
+            "height": 26,
+            "top": 107.984375,
+            "right": 804,
+            "bottom": 133.984375,
+            "left": 728
+          }
+        },
+        "textarea": {
+          "x": 415,
+          "y": 657.578125,
+          "width": 574,
+          "height": 223,
+          "top": 657.578125,
+          "right": 989,
+          "bottom": 880.578125,
+          "left": 415
+        },
+        "scroll": {
+          "x": 384,
+          "y": 246.984375,
+          "width": 640,
+          "height": 970.015625,
+          "top": 246.984375,
+          "right": 1024,
+          "bottom": 1217,
+          "left": 384
+        },
+        "font": "14.5px",
+        "subtitle": "block",
+        "overflow": false,
+        "viewport": {
+          "width": 1024,
+          "height": 1366
+        }
+      }
+    },
+    {
+      "name": "1280x800-dark细纲标题栏、展开字体与编辑区域",
+      "data": {
+        "exists": true,
+        "expanded": true,
+        "header": {
+          "x": 384,
+          "y": 0,
+          "width": 896,
+          "height": 99.984375,
+          "top": 0,
+          "right": 1280,
+          "bottom": 99.984375,
+          "left": 384
+        },
+        "heading": {
+          "x": 400,
+          "y": 12,
+          "width": 220,
+          "height": 74.984375,
+          "top": 12,
+          "right": 620,
+          "bottom": 86.984375,
+          "left": 400
+        },
+        "title": {
+          "x": 400,
+          "y": 12,
+          "width": 220,
+          "height": 21.59375,
+          "top": 12,
+          "right": 620,
+          "bottom": 33.59375,
+          "left": 400
+        },
+        "branch": {
+          "x": 400,
+          "y": 35.59375,
+          "width": 220,
+          "height": 34,
+          "top": 35.59375,
+          "right": 620,
+          "bottom": 69.59375,
+          "left": 400
+        },
+        "actions": {
+          "x": 1163,
+          "y": 31.484375,
+          "width": 101,
+          "height": 36,
+          "top": 31.484375,
+          "right": 1264,
+          "bottom": 67.484375,
+          "left": 1163
+        },
+        "back": {
+          "x": 1163,
+          "y": 31.484375,
+          "width": 58,
+          "height": 36,
+          "top": 31.484375,
+          "right": 1221,
+          "bottom": 67.484375,
+          "left": 1163
+        },
+        "close": {
+          "x": 1228,
+          "y": 31.484375,
+          "width": 36,
+          "height": 36,
+          "top": 31.484375,
+          "right": 1264,
+          "bottom": 67.484375,
+          "left": 1228
+        },
+        "range": {
+          "x": 384,
+          "y": 99.984375,
+          "width": 896,
+          "height": 85,
+          "top": 99.984375,
+          "right": 1280,
+          "bottom": 184.984375,
+          "left": 384
+        },
+        "request": {
+          "control": {
+            "x": 700,
+            "y": 116.984375,
+            "width": 104,
+            "height": 26,
+            "top": 116.984375,
+            "right": 804,
+            "bottom": 142.984375,
+            "left": 700
+          },
+          "label": {
+            "x": 700,
+            "y": 121.984375,
+            "width": 24,
+            "height": 16,
+            "top": 121.984375,
+            "right": 724,
+            "bottom": 137.984375,
+            "left": 700
+          },
+          "select": {
+            "x": 728,
+            "y": 116.984375,
+            "width": 76,
+            "height": 26,
+            "top": 116.984375,
+            "right": 804,
+            "bottom": 142.984375,
+            "left": 728
+          }
+        },
+        "textarea": {
+          "x": 415,
+          "y": 320.578125,
+          "width": 830,
+          "height": 223,
+          "top": 320.578125,
+          "right": 1245,
+          "bottom": 543.578125,
+          "left": 415
+        },
+        "scroll": {
+          "x": 384,
+          "y": 212.984375,
+          "width": 896,
+          "height": 438.015625,
+          "top": 212.984375,
+          "right": 1280,
+          "bottom": 651,
+          "left": 384
+        },
+        "font": "14.5px",
+        "subtitle": "block",
+        "overflow": false,
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        }
+      }
+    }
+  ],
+  "errors": [],
+  "consoleErrors": []
+}

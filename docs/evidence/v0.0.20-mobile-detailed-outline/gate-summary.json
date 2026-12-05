@@ -1,0 +1,252 @@
+{
+  "generatedAt": "2026-12-05T07:08:28.107Z",
+  "passed": true,
+  "steps": 34,
+  "failed": 0,
+  "skipped": 0,
+  "results": [
+    {
+      "id": "build",
+      "title": "构建",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.1
+    },
+    {
+      "id": "syntax",
+      "title": "生成脚本语法检查",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.2
+    },
+    {
+      "id": "audit",
+      "title": "结构审计",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.2
+    },
+    {
+      "id": "regression",
+      "title": "关键逻辑回归",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.4
+    },
+    {
+      "id": "ai-protocol",
+      "title": "AI 协议回归（本地 mock）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 1.7
+    },
+    {
+      "id": "startup",
+      "title": "启动资源检查",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.2
+    },
+    {
+      "id": "v17",
+      "title": "预设与上下文回归",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.4
+    },
+    {
+      "id": "v18-memory",
+      "title": "记忆库回归",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.1
+    },
+    {
+      "id": "v19",
+      "title": "v0.0.19 功能回归",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 6.7
+    },
+    {
+      "id": "v20",
+      "title": "v0.0.20 功能回归",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 0.5
+    },
+    {
+      "id": "v20-error-log",
+      "title": "错误日志脱敏、入口与清空（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 12.8
+    },
+    {
+      "id": "v20-settings-worldbook",
+      "title": "辅助设置、生图世界书与旧向量数据保留（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 37.7
+    },
+    {
+      "id": "v19-ai-input-retention",
+      "title": "AI输入错误返回、手动返回与重新打开（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 25.9
+    },
+    {
+      "id": "v19-comment-truncation",
+      "title": "评论费用开关、超长全文保存与响应布局（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 42.3
+    },
+    {
+      "id": "v19-chapter-settings",
+      "title": "全文章数保存、刷新和实际前文请求（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 190
+    },
+    {
+      "id": "v19-reader-onekey",
+      "title": "角色持久化、旧格式导入、文风与阅读导航、开书选项（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 130.3
+    },
+    {
+      "id": "v19-context-integrity",
+      "title": "作者设定、旧记忆默认只读与完整备份（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 37.6
+    },
+    {
+      "id": "v19-character-relations",
+      "title": "角色阵营、关系状态色与上下文统计（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 28
+    },
+    {
+      "id": "v19-release-local",
+      "title": "站点标识、关于入口与公告（本地浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 71.1
+    },
+    {
+      "id": "v19-regen-snapshot",
+      "title": "重生成快照查看、清理与保存回滚（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 43.5
+    },
+    {
+      "id": "v19-legacy-memory",
+      "title": "百万字旧书导入、记忆发送与启动迁移（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 61.5
+    },
+    {
+      "id": "v19-mobile-layout",
+      "title": "手机开关、设置固定栏与可视区域（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 73
+    },
+    {
+      "id": "v19-tablet-layout",
+      "title": "平板双栏底部可视区域（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 21.4
+    },
+    {
+      "id": "v18-browser",
+      "title": "浏览器回归（桌面与手机尺寸）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 67.9
+    },
+    {
+      "id": "v18-browser-legacy",
+      "title": "浏览器回归（--legacy 对照）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 122.7
+    },
+    {
+      "id": "v19-planning-recovery",
+      "title": "通用规划解析与中断恢复（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 29.9
+    },
+    {
+      "id": "v19-manual-planning",
+      "title": "手动选择原文与分区填充（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 42.7
+    },
+    {
+      "id": "v19-volume-classification",
+      "title": "真实文本分卷、接受和刷新（浏览器本地重放）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 129.2
+    },
+    {
+      "id": "v19-branch-context",
+      "title": "三层分支实际请求隔离与更新公告（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 40.6
+    },
+    {
+      "id": "v19-settings-search",
+      "title": "设置关联词搜索与定位（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 220.1
+    },
+    {
+      "id": "v20-character-batch",
+      "title": "角色分类、批量预览和手机点击命中（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 24
+    },
+    {
+      "id": "v20-memory-classic",
+      "title": "基础逐章记忆、补录停批和最终写作请求（浏览器本地 mock）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 18.3
+    },
+    {
+      "id": "v20-planning-wait",
+      "title": "细纲修改范围、白鸟接管与超时等待（浏览器本地 mock）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 14.6
+    },
+    {
+      "id": "v20-storage-performance",
+      "title": "存储增量、编辑响应、切书与关闭性能（浏览器）",
+      "status": "PASS",
+      "exitCode": 0,
+      "seconds": 47.1
+    }
+  ],
+  "notCovered": [
+    "真实服务商的兼容性（本门禁只用本地 mock）",
+    "iOS Safari 与手机真机的键盘、手势行为",
+    "没有登记进本门禁的专项脚本（v16、v17 浏览器脚本、公告脚本等，需要手动启动 Edge 与本地服务）"
+  ]
+}
