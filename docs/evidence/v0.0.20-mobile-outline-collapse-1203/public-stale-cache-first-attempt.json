@@ -1,0 +1,14 @@
+﻿{
+  "passed": false,
+  "url": "https://yydcm-129.github.io/Moyun/",
+  "cause": "线上普通入口命中旧缓存，返回的控制区尚无折叠按钮",
+  "firstCheck": {
+    "name": "320x740-light手机控制区默认收起且入口可展开",
+    "collapsed": true,
+    "expandedAttribute": null,
+    "controlContentDisplay": null,
+    "rangeHeightPx": 141,
+    "browserAssertion": "aria-expanded expected false, received undefined"
+  },
+  "followUp": "对同一入口使用版本参数强制取新HTML，确认首页含 moyun-do-controls-toggle、CSS版本205c82e593a9及JS版本efc7ceb5201a；随后专项全部通过。"
+}
