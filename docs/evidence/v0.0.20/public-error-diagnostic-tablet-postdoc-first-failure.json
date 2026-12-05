@@ -1,0 +1,104 @@
+{
+  "passed": false,
+  "before": false,
+  "results": [
+    {
+      "name": "1024x1366-light开关形状和滑块位置",
+      "data": [
+        {
+          "label": "二轮补写开关",
+          "hit": {
+            "x": 1,
+            "y": 548.3125,
+            "width": 44,
+            "height": 44,
+            "top": 548.3125,
+            "right": 45,
+            "bottom": 592.3125,
+            "left": 1
+          },
+          "track": {
+            "x": 1,
+            "y": 558.3125,
+            "width": 44,
+            "height": 24,
+            "top": 558.3125,
+            "right": 45,
+            "bottom": 582.3125,
+            "left": 1
+          },
+          "thumb": {
+            "x": 24,
+            "y": 561.3125,
+            "width": 18,
+            "height": 18,
+            "top": 561.3125,
+            "right": 42,
+            "bottom": 579.3125,
+            "left": 24
+          },
+          "checked": "true"
+        },
+        {
+          "label": "三轮摘要补写开关",
+          "hit": {
+            "x": 1,
+            "y": 661.3125,
+            "width": 44,
+            "height": 44,
+            "top": 661.3125,
+            "right": 45,
+            "bottom": 705.3125,
+            "left": 1
+          },
+          "track": {
+            "x": 1,
+            "y": 671.3125,
+            "width": 44,
+            "height": 24,
+            "top": 671.3125,
+            "right": 45,
+            "bottom": 695.3125,
+            "left": 1
+          },
+          "thumb": {
+            "x": 24,
+            "y": 674.3125,
+            "width": 18,
+            "height": 18,
+            "top": 674.3125,
+            "right": 42,
+            "bottom": 692.3125,
+            "left": 24
+          },
+          "checked": "true"
+        }
+      ]
+    },
+    {
+      "name": "1024x1366-light开关关闭与恢复",
+      "data": [
+        {
+          "label": "二轮补写开关",
+          "checked": "false",
+          "width": 44,
+          "height": 24,
+          "left": 3
+        },
+        {
+          "label": "三轮摘要补写开关",
+          "checked": "false",
+          "width": 44,
+          "height": 24,
+          "left": 3
+        }
+      ]
+    },
+    {
+      "name": "1024x1366-light设置分类不随内容下移",
+      "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert.ok(Math.abs(first.box.top-last.box.top)<1)\n\n    at F:\\yydcm129\\codex 墨韵接手\\Moyun\\scripts\\v19-mobile-layout-browser.cjs:27:24\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async check (F:\\yydcm129\\codex 墨韵接手\\Moyun\\scripts\\v19-mobile-layout-browser.cjs:7:48)\n    at async module.exports (F:\\yydcm129\\codex 墨韵接手\\Moyun\\scripts\\v19-mobile-layout-browser.cjs:24:4)\n    at async main (F:\\yydcm129\\codex 墨韵接手\\Moyun\\scripts\\v19-outline-review-browser.cjs:69:50)"
+    }
+  ],
+  "errors": [],
+  "consoleErrors": []
+}

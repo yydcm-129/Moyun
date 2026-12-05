@@ -1,0 +1,11 @@
+PASS 1024x1366-light开关形状和滑块位置
+PASS 1024x1366-light开关关闭与恢复
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert.ok(Math.abs(first.box.top-last.box.top)<1)
+
+    at F:\yydcm129\codex 墨韵接手\Moyun\scripts\v19-mobile-layout-browser.cjs:27:24
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async check (F:\yydcm129\codex 墨韵接手\Moyun\scripts\v19-mobile-layout-browser.cjs:7:48)
+    at async module.exports (F:\yydcm129\codex 墨韵接手\Moyun\scripts\v19-mobile-layout-browser.cjs:24:4)
+    at async main (F:\yydcm129\codex 墨韵接手\Moyun\scripts\v19-outline-review-browser.cjs:69:50)
