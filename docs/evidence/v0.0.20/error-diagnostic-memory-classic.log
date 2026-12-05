@@ -1,0 +1,7 @@
+PASS 八章基础补录只总结目标正文，隔离预设与全局写作参数，最多两路 {"mode":"classic","memories":8,"peak":2,"requests":8,"targetOnly":true,"maxTokens":1024,"oldVector":"legacy-vector"}
+PASS 重复补录跳过完整有效记忆，不发生向量或重排费用 {"requests":0,"valid":8,"memories":8}
+PASS 基础已有记忆实际进入最终写作请求，分支隔离且无额外召回API {"requests":1,"writing":1,"injected":true,"wrongBranch":false,"recall":0,"historyChars":372,"added":1}
+PASS 400 单路停批仅一次请求，不覆盖旧记忆或继续处理余章 {"requests":1,"error":"API 400: unsupported parameter fixture","busy":false,"oldKept":true,"count":8}
+PASS length 单路停批仅一次请求，不覆盖旧记忆或继续处理余章 {"requests":1,"error":"AI 输出已达到长度上限；已收到的内容保留为预览，未当作完整结果保存","busy":false,"oldKept":true,"count":8}
+PASS 修正接口后仍能补全八章，保存后旧向量和基础记忆都保留 {"requests":8,"error":"","valid":8,"diskMemories":8,"oldVector":"legacy-vector"}
+PASS v20 基础记忆浏览器 17项

@@ -1,0 +1,2 @@
+PASS 错误日志查看 {"entry":{"button":true,"above":true,"height":44,"hit":true,"target":"BUTTON btn-primary min-h-[44px] px-4 text-xs","top":428.5,"width":1280},"recorded":3,"copies":["single","selected-multiple","all"],"summaryCopy":"no content, stack, URL, or key","responsive":[320,1280],"clear":true}
+PASS 完整JSON诊断导出 {"modes":["HTTP400","HTTP200-JSON400","HTTP200-SSE400","HTTP200-multiple"],"requests":4,"exports":["single","selected","all"],"nativeDownload":true,"responsive":[320,360,768,1024,1280],"themes":["light","dark"],"completeBody":true,"credentialsFiltered":true}

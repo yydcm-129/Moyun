@@ -1,0 +1,10 @@
+PASS 新增本章细纲即使提到卷纲也只写本章，衔接问题以toast提醒 {"novelUnchanged":true,"firstUnchanged":true,"added":true,"notice":"建议注意：新增船票线索可能与原卷纲不一致，请作者自行核对。；本章细纲已补写，但缺目标/场景（4/9 项），建议再补写","volumeReview":false,"calls":1}
+PASS 单独修改总纲不生成卷纲候选，不发额外卷纲修复请求 {"calls":1,"volumesUnchanged":true,"detailsUnchanged":true,"hasVolumeCandidate":false,"notice":"大纲修改已生成；建议注意：卷纲仍是旧计划，可由作者决定是否调整。","candidateChars":315}
+PASS 明确追加章节并重新分卷仍可审阅、接受，原细纲保留 {"calls":1,"waiting":true,"count":3,"oldKept":true,"volumeEnd":3,"newStory":true}
+PASS 白鸟临时接管并恢复原未完模式 false {"active":{"checked":true,"disabled":true},"restored":{"checked":false,"disabled":true},"unchanged":true}
+PASS 白鸟临时接管并恢复原未完模式 true {"active":{"checked":true,"disabled":true},"restored":{"checked":true,"disabled":false},"unchanged":true}
+PASS 持续思考跨过首字期限，实际正文仍完成保存 {"calls":1,"added":1,"generating":false}
+PASS 只有空心跳时确实停止，不把无字响应当作完成 {"calls":1,"added":0,"generating":false}
+PASS 320 测试输入不自动停止，显示指定提示且手动停止有效 {"active":true,"notice":true,"calls":1,"overflow":false}
+PASS 1024 测试输入不自动停止，显示指定提示且手动停止有效 {"active":true,"notice":true,"calls":1,"overflow":false}
+PASS 1280 测试输入不自动停止，显示指定提示且手动停止有效 {"active":true,"notice":true,"calls":1,"overflow":false}
