@@ -10,7 +10,7 @@
 <script src="./assets/vendor/tailwind-3.4.17.js" defer></script>
 <script src="./assets/vendor/marked.umd.js"></script>
 <script src="./assets/vendor/diff_match_patch.js"></script>
-<link rel="stylesheet" href="./assets/css/moyun.css?v=17e7a20dd237">
+<link rel="stylesheet" href="./assets/css/moyun.css?v=205c82e593a9">
 </head>
 
 <body class="flex overflow-hidden">
@@ -2103,7 +2103,12 @@
       </button>
       </div>
     </div>
-    <div class="moyun-do-rangebar px-4 py-2 flex items-center gap-2 flex-wrap shrink-0 text-xs" style="border-bottom:1px solid var(--bd);background:var(--bg-inset);color:var(--tx2)">
+    <div class="moyun-do-rangebar px-4 py-2 flex items-center gap-2 flex-wrap shrink-0 text-xs" :class="{ 'is-collapsed': detailedOutlineControlsCollapsed }" style="border-bottom:1px solid var(--bd);background:var(--bg-inset);color:var(--tx2)">
+      <button type="button" class="moyun-do-controls-toggle" @click="detailedOutlineControlsCollapsed = !detailedOutlineControlsCollapsed" :aria-expanded="!detailedOutlineControlsCollapsed" aria-controls="moyun-do-rangebar-content" :aria-label="detailedOutlineControlsCollapsed ? '展开细纲控制' : '收起细纲控制'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+        <span>{{ detailedOutlineControlsCollapsed ? '展开细纲控制' : '收起细纲控制' }}</span>
+      </button>
+      <div id="moyun-do-rangebar-content" class="moyun-do-rangebar-content">
       <span class="moyun-do-compact-label font-bold" style="color:var(--tx3)">范围</span>
       <span>第</span><input type="number" v-model.number="doStart" min="1" class="input-field text-center" style="width:46px;height:26px;padding:0;font-size:12px">
       <span>至</span><input type="number" v-model.number="doEnd" min="1" class="input-field text-center" style="width:46px;height:26px;padding:0;font-size:12px">
@@ -2139,6 +2144,7 @@
         <button @click="detailedOutlineViewMode='reading'" :class="{active:detailedOutlineViewMode==='reading'}">阅读</button>
       </div>
       <span class="moyun-do-range-hint text-[10px] w-full md:w-auto" style="color:var(--tx3)">生成时按批次写入，失败章节可重试。细纲里写的字数不生效，正文长度只看写作页的目标字数。</span>
+      </div>
     </div>
     <div v-if="getDetailedOutlineRunSummary() || getDetailedOutlineQualitySummary()" class="px-4 py-1.5 text-[10px] shrink-0 flex flex-wrap gap-x-3 gap-y-1" style="border-bottom:1px solid var(--bd);background:var(--bg-card);color:var(--tx3)">
       <span v-if="getDetailedOutlineRunSummary()">{{ getDetailedOutlineRunSummary() }}</span>
@@ -6995,7 +7001,7 @@
 <!-- PART_1_END -->
 </div><!-- #app 结束 -->
 
-<script src="./assets/js/moyun.js?v=f6b760cf7d07"></script>
+<script src="./assets/js/moyun.js?v=efc7ceb5201a"></script>
 <!-- PART_1_END -->
 </body>
 </html>

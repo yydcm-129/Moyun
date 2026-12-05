@@ -688,7 +688,9 @@ details.cot-stream-box[open] .cot-stream-fold::after{transform:rotate(180deg)}
 }
 .moyun-wb-operation-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .moyun-wb-operation-toolbar{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;justify-content:flex-end}
-.moyun-do-rangebar>span,.moyun-do-rangebar>label{white-space:nowrap}
+.moyun-do-rangebar-content{display:contents}
+.moyun-do-controls-toggle{display:none}
+.moyun-do-rangebar-content>span,.moyun-do-rangebar-content>label{white-space:nowrap}
 .moyun-wb-mode-tabs{display:inline-flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--bd);border-radius:8px;background:var(--bg-card)}
 .moyun-wb-mode-tabs button{
   appearance:none;-webkit-appearance:none;
@@ -2181,7 +2183,13 @@ img[role="button"]:focus-visible {
   [data-moyun-workbench="detailed-outline"] .moyun-wb-header-actions{flex:0 0 auto;flex-wrap:nowrap;gap:4px}
   [data-moyun-workbench="detailed-outline"] .moyun-wb-back-writing{min-height:44px;padding:0 8px;font-size:11px;white-space:nowrap}
   [data-moyun-workbench="detailed-outline"] .moyun-wb-icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
-  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar{gap:5px;padding:4px 8px!important}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar{flex-direction:column;align-items:stretch;gap:0;padding:0!important}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-controls-toggle{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;padding:0 12px;color:var(--tx3);font-size:12px;font-weight:700}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-controls-toggle svg{width:18px;height:18px;transition:transform .16s ease}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-controls-toggle[aria-expanded="false"] svg{transform:rotate(180deg)}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar-content{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:4px 8px}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar.is-collapsed .moyun-do-rangebar-content{display:none}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar-content>span,[data-moyun-workbench="detailed-outline"] .moyun-do-rangebar-content>label{white-space:nowrap}
   [data-moyun-workbench="detailed-outline"] .moyun-do-range-hint{display:none}
   [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar .moyun-wb-mode-tabs{margin-left:0}
   [data-moyun-workbench="detailed-outline"] .moyun-do-textarea{font-size:15px!important;line-height:1.65!important}
@@ -4280,7 +4288,12 @@ img[role="button"]:focus-visible {
       </button>
       </div>
     </div>
-    <div class="moyun-do-rangebar px-4 py-2 flex items-center gap-2 flex-wrap shrink-0 text-xs" style="border-bottom:1px solid var(--bd);background:var(--bg-inset);color:var(--tx2)">
+    <div class="moyun-do-rangebar px-4 py-2 flex items-center gap-2 flex-wrap shrink-0 text-xs" :class="{ 'is-collapsed': detailedOutlineControlsCollapsed }" style="border-bottom:1px solid var(--bd);background:var(--bg-inset);color:var(--tx2)">
+      <button type="button" class="moyun-do-controls-toggle" @click="detailedOutlineControlsCollapsed = !detailedOutlineControlsCollapsed" :aria-expanded="!detailedOutlineControlsCollapsed" aria-controls="moyun-do-rangebar-content" :aria-label="detailedOutlineControlsCollapsed ? '展开细纲控制' : '收起细纲控制'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+        <span>{{ detailedOutlineControlsCollapsed ? '展开细纲控制' : '收起细纲控制' }}</span>
+      </button>
+      <div id="moyun-do-rangebar-content" class="moyun-do-rangebar-content">
       <span class="moyun-do-compact-label font-bold" style="color:var(--tx3)">范围</span>
       <span>第</span><input type="number" v-model.number="doStart" min="1" class="input-field text-center" style="width:46px;height:26px;padding:0;font-size:12px">
       <span>至</span><input type="number" v-model.number="doEnd" min="1" class="input-field text-center" style="width:46px;height:26px;padding:0;font-size:12px">
@@ -4316,6 +4329,7 @@ img[role="button"]:focus-visible {
         <button @click="detailedOutlineViewMode='reading'" :class="{active:detailedOutlineViewMode==='reading'}">阅读</button>
       </div>
       <span class="moyun-do-range-hint text-[10px] w-full md:w-auto" style="color:var(--tx3)">生成时按批次写入，失败章节可重试。细纲里写的字数不生效，正文长度只看写作页的目标字数。</span>
+      </div>
     </div>
     <div v-if="getDetailedOutlineRunSummary() || getDetailedOutlineQualitySummary()" class="px-4 py-1.5 text-[10px] shrink-0 flex flex-wrap gap-x-3 gap-y-1" style="border-bottom:1px solid var(--bd);background:var(--bg-card);color:var(--tx3)">
       <span v-if="getDetailedOutlineRunSummary()">{{ getDetailedOutlineRunSummary() }}</span>
@@ -9251,7 +9265,7 @@ const WEB_UPDATE_ANNOUNCEMENTS = Object.freeze([
       Object.freeze({key:'memory-cost-guard',title:'补录只总结正文，出错先停下',body:'每次只发送目标章正文，不夹带预设、作者要求或邻章。最多同时处理两章，输出上限可在记忆库调整；参数等请求错误或输出截断会停止本批，半截内容不覆盖完整旧记忆。遇到400，请核对总结连接、文本模型和错误详情，修正后再手动补录。仅有 embedding 的模型不能总结或写正文。'}),
       Object.freeze({key:'generation-wait',title:'思考文字也算响应',body:'普通生成按无字间隔判断超时，空心跳不算文字。开启 Gemini 测试输入后不再自动按无字超时停止，页面显示“已启用测试输入，请耐心等待”，可随时手动停止。总结任务使用独立参数，不继承测试输入。'}),
       Object.freeze({key:'planning-scope',title:'按你选定的范围修改',body:'单章细纲只改本章，单独修改总纲不连带生成卷纲候选；发现衔接风险时以提示告知，是否调整由你决定。明确要求追加剧情并重新分卷时，仍可审阅后应用。白鸟开启期间临时接管并锁定未完模式，关闭后恢复本书原设置。'}),
-      Object.freeze({key:'retained-settings',title:'辅助功能和生图世界书继续保留',body:'“全局设置 → 辅助功能”集中管理补写、阅读、评论、超时和用量等设置；“全局设置 → 生图”尾部继续编辑当前书的生图世界书。角色分类、批量修改和保存性能优化保持可用。历史公告里的增强记忆和向量使用指南不适用于当前页面。'}),
+      Object.freeze({key:'retained-settings',title:'辅助功能和生图世界书继续保留',body:'“全局设置 → 辅助功能”集中管理补写、阅读、评论、超时和用量等设置；“全局设置 → 生图”尾部继续编辑当前书的生图世界书。角色分类、批量修改和保存性能优化保持可用。手机细纲详情默认收起范围、批次、请求和筛选控制项，点击“展开细纲控制”可调回；桌面和平板布局保持原样。历史公告里的增强记忆和向量使用指南不适用于当前页面。'}),
       Object.freeze({key:'error-log-viewer',title:'遇到问题时复制脱敏日志',body:'打开“全局设置 → 关于 → 错误日志查看”，复制最近 50 条并连同出错操作提交。日志保存在当前浏览器，不会自动上传；只包含错误代码、时间、模块、字符数、耗时和 HTTP 状态，不包含书稿、提示词、密钥、错误原文、堆栈或请求地址。'})
     ]), acknowledge: '我知道了'
   }),
@@ -38804,6 +38818,7 @@ function getModHubPermissionLabels(mod) {
     const showOutlineRevisionModal = ref(false);
     const outlineLastRequest = ref(null);
     const detailedOutlineViewMode = ref('all');
+    const detailedOutlineControlsCollapsed = ref(true);
     const expandedOutlineIds = ref(new Set());
     const outlineResizeFrames = new WeakMap();
     function sizeOutlineTextarea(el,co) {
@@ -52064,7 +52079,7 @@ function getWritingModelLabel() {
       // ── Part 3: 细纲 ──
       showDetailedOutlineInMain, chapterOutlines,
       expandedOutlineIds, sizeOutlineTextarea, toggleChapterOutline, openOutlineCard, setDetailedOutlineWidth,
-      isGeneratingDO, doInput, doStart, doEnd, outlineAiEditingIdx, outlineAiMode, detailedOutlineRun, detailedOutlineViewMode, detailedOutlineWorkbenchStats, detailedOutlineDensityHint, requestDetailedOutlineGeneration,
+      isGeneratingDO, doInput, doStart, doEnd, outlineAiEditingIdx, outlineAiMode, detailedOutlineRun, detailedOutlineViewMode, detailedOutlineControlsCollapsed, detailedOutlineWorkbenchStats, detailedOutlineDensityHint, requestDetailedOutlineGeneration,
       addChapterOutline, removeChapterOutline, generateDetailedOutline, reverseGenerateDetailedOutlinesFromChapters, retryFailedDetailedOutline, aiRewriteChapterOutline, getChapterOutlineAiButtonTitle, stopSingleDetailedOutlineRun,
       getDetailedOutlineRunSummary, getChapterOutlineRunStatus, getChapterOutlineRunStatusLabel, getChapterOutlineRunStatusStyle,
       getDetailedOutlineQualitySummary, getChapterOutlineQuality, getChapterOutlineQualityLabel, getChapterOutlineQualityStyle,

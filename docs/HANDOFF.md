@@ -1,3 +1,7 @@
+## v0.0.20 手机细纲控制区折叠（1203）
+
+手机细纲详情默认折叠范围、批次、请求、未完模式和筛选控制，仅保留可点击展开入口；再次收起能将正文区域上移。桌面和平板布局不变。“1203更新”公告沿用既有日期并补操作说明。回滚点 `backup/v20-before-mobile-outline-collapse-1203`，开发分支 `fix/v20-mobile-outline-collapse-1203`。本地完整门禁 34/34、手机细纲专项 15/15、结构审计通过。公测候选发布后只跑该专项线上验收，不运行全量线上门禁。详见 [更新报告](V0.0.20_MOBILE_OUTLINE_COLLAPSE_1203_REPORT.md) 和 `docs/evidence/v0.0.20-mobile-outline-collapse-1203/`。
+
 ## v0.0.20 手机细纲详情布局（2026-12-05）
 
 手机端细纲标题、分支和关闭操作压成单行，收紧生成控制区；展开编辑与阅读字体从 16px 调为 15px。桌面／平板规则不变，触控操作仍保留 44px 点击区。候选提交 `71e8fa2d6efbfedf4332d2ebdc412df6d46549ea` 已发布到公测站；GitHub Pages workflow #62 成功，按用户要求仅完成线上细纲专项（7 项通过），未运行全量线上门禁。分支 `fix/v20-mobile-detailed-outline-20261205`，基线 `0857de408974f9037c86c5788f2509a9a52aa19c`，回滚分支 `backup/v20-before-mobile-detailed-outline-20261205`。本地 gate 10/10、gate:browser 34/34、审计通过；手机专项 7 个视口通过。完整依据见 [细纲移动端报告](V0.0.20_MOBILE_DETAILED_OUTLINE_REPORT.md) 与 `docs/evidence/v0.0.20-mobile-detailed-outline/`。实体手机键盘／手势未覆盖。

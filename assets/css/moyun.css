@@ -678,7 +678,9 @@ details.cot-stream-box[open] .cot-stream-fold::after{transform:rotate(180deg)}
 }
 .moyun-wb-operation-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .moyun-wb-operation-toolbar{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;justify-content:flex-end}
-.moyun-do-rangebar>span,.moyun-do-rangebar>label{white-space:nowrap}
+.moyun-do-rangebar-content{display:contents}
+.moyun-do-controls-toggle{display:none}
+.moyun-do-rangebar-content>span,.moyun-do-rangebar-content>label{white-space:nowrap}
 .moyun-wb-mode-tabs{display:inline-flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--bd);border-radius:8px;background:var(--bg-card)}
 .moyun-wb-mode-tabs button{
   appearance:none;-webkit-appearance:none;
@@ -2171,7 +2173,13 @@ img[role="button"]:focus-visible {
   [data-moyun-workbench="detailed-outline"] .moyun-wb-header-actions{flex:0 0 auto;flex-wrap:nowrap;gap:4px}
   [data-moyun-workbench="detailed-outline"] .moyun-wb-back-writing{min-height:44px;padding:0 8px;font-size:11px;white-space:nowrap}
   [data-moyun-workbench="detailed-outline"] .moyun-wb-icon-btn{width:44px;height:44px;min-width:44px;min-height:44px}
-  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar{gap:5px;padding:4px 8px!important}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar{flex-direction:column;align-items:stretch;gap:0;padding:0!important}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-controls-toggle{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;padding:0 12px;color:var(--tx3);font-size:12px;font-weight:700}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-controls-toggle svg{width:18px;height:18px;transition:transform .16s ease}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-controls-toggle[aria-expanded="false"] svg{transform:rotate(180deg)}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar-content{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:4px 8px}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar.is-collapsed .moyun-do-rangebar-content{display:none}
+  [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar-content>span,[data-moyun-workbench="detailed-outline"] .moyun-do-rangebar-content>label{white-space:nowrap}
   [data-moyun-workbench="detailed-outline"] .moyun-do-range-hint{display:none}
   [data-moyun-workbench="detailed-outline"] .moyun-do-rangebar .moyun-wb-mode-tabs{margin-left:0}
   [data-moyun-workbench="detailed-outline"] .moyun-do-textarea{font-size:15px!important;line-height:1.65!important}

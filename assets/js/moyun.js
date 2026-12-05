@@ -78,7 +78,7 @@ const WEB_UPDATE_ANNOUNCEMENTS = Object.freeze([
       Object.freeze({key:'memory-cost-guard',title:'补录只总结正文，出错先停下',body:'每次只发送目标章正文，不夹带预设、作者要求或邻章。最多同时处理两章，输出上限可在记忆库调整；参数等请求错误或输出截断会停止本批，半截内容不覆盖完整旧记忆。遇到400，请核对总结连接、文本模型和错误详情，修正后再手动补录。仅有 embedding 的模型不能总结或写正文。'}),
       Object.freeze({key:'generation-wait',title:'思考文字也算响应',body:'普通生成按无字间隔判断超时，空心跳不算文字。开启 Gemini 测试输入后不再自动按无字超时停止，页面显示“已启用测试输入，请耐心等待”，可随时手动停止。总结任务使用独立参数，不继承测试输入。'}),
       Object.freeze({key:'planning-scope',title:'按你选定的范围修改',body:'单章细纲只改本章，单独修改总纲不连带生成卷纲候选；发现衔接风险时以提示告知，是否调整由你决定。明确要求追加剧情并重新分卷时，仍可审阅后应用。白鸟开启期间临时接管并锁定未完模式，关闭后恢复本书原设置。'}),
-      Object.freeze({key:'retained-settings',title:'辅助功能和生图世界书继续保留',body:'“全局设置 → 辅助功能”集中管理补写、阅读、评论、超时和用量等设置；“全局设置 → 生图”尾部继续编辑当前书的生图世界书。角色分类、批量修改和保存性能优化保持可用。历史公告里的增强记忆和向量使用指南不适用于当前页面。'}),
+      Object.freeze({key:'retained-settings',title:'辅助功能和生图世界书继续保留',body:'“全局设置 → 辅助功能”集中管理补写、阅读、评论、超时和用量等设置；“全局设置 → 生图”尾部继续编辑当前书的生图世界书。角色分类、批量修改和保存性能优化保持可用。手机细纲详情默认收起范围、批次、请求和筛选控制项，点击“展开细纲控制”可调回；桌面和平板布局保持原样。历史公告里的增强记忆和向量使用指南不适用于当前页面。'}),
       Object.freeze({key:'error-log-viewer',title:'遇到问题时复制脱敏日志',body:'打开“全局设置 → 关于 → 错误日志查看”，复制最近 50 条并连同出错操作提交。日志保存在当前浏览器，不会自动上传；只包含错误代码、时间、模块、字符数、耗时和 HTTP 状态，不包含书稿、提示词、密钥、错误原文、堆栈或请求地址。'})
     ]), acknowledge: '我知道了'
   }),
@@ -29631,6 +29631,7 @@ function getModHubPermissionLabels(mod) {
     const showOutlineRevisionModal = ref(false);
     const outlineLastRequest = ref(null);
     const detailedOutlineViewMode = ref('all');
+    const detailedOutlineControlsCollapsed = ref(true);
     const expandedOutlineIds = ref(new Set());
     const outlineResizeFrames = new WeakMap();
     function sizeOutlineTextarea(el,co) {
@@ -42891,7 +42892,7 @@ function getWritingModelLabel() {
       // ── Part 3: 细纲 ──
       showDetailedOutlineInMain, chapterOutlines,
       expandedOutlineIds, sizeOutlineTextarea, toggleChapterOutline, openOutlineCard, setDetailedOutlineWidth,
-      isGeneratingDO, doInput, doStart, doEnd, outlineAiEditingIdx, outlineAiMode, detailedOutlineRun, detailedOutlineViewMode, detailedOutlineWorkbenchStats, detailedOutlineDensityHint, requestDetailedOutlineGeneration,
+      isGeneratingDO, doInput, doStart, doEnd, outlineAiEditingIdx, outlineAiMode, detailedOutlineRun, detailedOutlineViewMode, detailedOutlineControlsCollapsed, detailedOutlineWorkbenchStats, detailedOutlineDensityHint, requestDetailedOutlineGeneration,
       addChapterOutline, removeChapterOutline, generateDetailedOutline, reverseGenerateDetailedOutlinesFromChapters, retryFailedDetailedOutline, aiRewriteChapterOutline, getChapterOutlineAiButtonTitle, stopSingleDetailedOutlineRun,
       getDetailedOutlineRunSummary, getChapterOutlineRunStatus, getChapterOutlineRunStatusLabel, getChapterOutlineRunStatusStyle,
       getDetailedOutlineQualitySummary, getChapterOutlineQuality, getChapterOutlineQualityLabel, getChapterOutlineQualityStyle,
