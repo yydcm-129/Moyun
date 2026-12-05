@@ -1,6 +1,6 @@
 ## v0.0.20 手机细纲控制区折叠（1203）
 
-手机细纲详情默认折叠范围、批次、请求、未完模式和筛选控制，仅保留可点击展开入口；再次收起能将正文区域上移。桌面和平板布局不变。“1203更新”公告沿用既有日期并补操作说明。回滚点 `backup/v20-before-mobile-outline-collapse-1203`，开发分支 `fix/v20-mobile-outline-collapse-1203`。本地完整门禁 34/34、手机细纲专项 15/15、结构审计通过。公测候选发布后只跑该专项线上验收，不运行全量线上门禁。详见 [更新报告](V0.0.20_MOBILE_OUTLINE_COLLAPSE_1203_REPORT.md) 和 `docs/evidence/v0.0.20-mobile-outline-collapse-1203/`。
+手机细纲详情默认折叠范围、批次、请求、未完模式和筛选控制，仅保留可点击展开入口；再次收起能将正文区域上移。桌面和平板布局不变。“1203更新”公告沿用既有日期并补操作说明。代码提交 `52381d29e3dbc4facbe794882c63ac7ccccdca8a` 已发布公测；Pages #64/run `47536951860`、deployment `8311523442` 成功。公测只做版本参数绕缓存的细纲专项，15/15 通过；首轮旧缓存失败和重试证据均归档。回滚点 `backup/v20-before-mobile-outline-collapse-1203`，开发分支 `fix/v20-mobile-outline-collapse-1203`。本地完整门禁 34/34、手机细纲专项 15/15、结构审计通过。详见 [更新报告](V0.0.20_MOBILE_OUTLINE_COLLAPSE_1203_REPORT.md) 和 `docs/evidence/v0.0.20-mobile-outline-collapse-1203/`。
 
 ## v0.0.20 手机细纲详情布局（2026-12-05）
 
