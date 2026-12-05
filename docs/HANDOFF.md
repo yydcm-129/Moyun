@@ -1,6 +1,6 @@
 ## v0.0.20 手机细纲详情布局（2026-12-05）
 
-手机端细纲标题、分支和关闭操作压成单行，收紧生成控制区；展开编辑与阅读字体从 16px 调为 15px。桌面／平板规则不变，触控操作仍保留 44px 点击区。候选分支 `fix/v20-mobile-detailed-outline-20261205`，基线 `0857de408974f9037c86c5788f2509a9a52aa19c`，回滚分支 `backup/v20-before-mobile-detailed-outline-20261205`。本地 gate 10/10、gate:browser 34/34、审计通过；手机专项 7 个视口通过。完整依据见 [细纲移动端报告](V0.0.20_MOBILE_DETAILED_OUTLINE_REPORT.md) 与 `docs/evidence/v0.0.20-mobile-detailed-outline/`。实体手机键盘／手势未覆盖。
+手机端细纲标题、分支和关闭操作压成单行，收紧生成控制区；展开编辑与阅读字体从 16px 调为 15px。桌面／平板规则不变，触控操作仍保留 44px 点击区。候选提交 `71e8fa2d6efbfedf4332d2ebdc412df6d46549ea` 已发布到公测站；GitHub Pages workflow #62 成功，按用户要求仅完成线上细纲专项（7 项通过），未运行全量线上门禁。分支 `fix/v20-mobile-detailed-outline-20261205`，基线 `0857de408974f9037c86c5788f2509a9a52aa19c`，回滚分支 `backup/v20-before-mobile-detailed-outline-20261205`。本地 gate 10/10、gate:browser 34/34、审计通过；手机专项 7 个视口通过。完整依据见 [细纲移动端报告](V0.0.20_MOBILE_DETAILED_OUTLINE_REPORT.md) 与 `docs/evidence/v0.0.20-mobile-detailed-outline/`。实体手机键盘／手势未覆盖。
 
 ## v0.0.20 完整错误诊断与 JSON 导出（2026-12-05）
 
