@@ -1,0 +1,37 @@
+{
+  "verifiedAt": "2026-12-05T05:31:32.920Z",
+  "sources": [
+    "Cindy GitHub plugin: current user, repository, main refs, workflow run and deployment",
+    "Authenticated gh REST: Pages source, Pages build and deployment status"
+  ],
+  "account": "yydcm-129",
+  "publicRepository": "yydcm-129/Moyun",
+  "candidate": "d7f46c17899f0918b30b6d88dcbe5e26c7b5e6f1",
+  "stableRepository": "Not1a-del/Moyun",
+  "stableMainUnchanged": "79998277e3aa8c46d079a35c6449222d4b051051",
+  "pages": {
+    "url": "https://yydcm-129.github.io/Moyun/",
+    "status": "built",
+    "source": {
+      "branch": "main",
+      "path": "/"
+    },
+    "buildCommit": "d7f46c17899f0918b30b6d88dcbe5e26c7b5e6f1"
+  },
+  "workflow": {
+    "id": 47484033363,
+    "run_number": 59,
+    "head_sha": "d7f46c17899f0918b30b6d88dcbe5e26c7b5e6f1",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/yydcm-129/Moyun/actions/runs/47484033363"
+  },
+  "deployment": {
+    "id": 8304583362,
+    "created_at": "2026-12-05T05:29:31Z",
+    "environment_url": "https://yydcm-129.github.io/Moyun/",
+    "state": "success",
+    "updated_at": "2026-12-05T05:29:31Z"
+  },
+  "proxy": "No proxy was started, stopped or reconfigured in this round."
+}
