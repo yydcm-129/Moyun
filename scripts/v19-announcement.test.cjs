@@ -22,18 +22,21 @@ function app(seen = {}, width = 360, singleNotice = false) {
 }
 
 test('1203 notice leads the list and historical notices retain their exact original objects', () => {
-  assert.equal(list.length, history.length + 4);
-  assert.equal(list[0].id, 'web-2026-12-03-1203-memory-repair');
-  assert.equal(list[0].title, '1203更新');
-  assert.equal(list[0].publishedAt, '2026-12-03');
+  assert.equal(list.length, history.length + 5);
+  assert.equal(list[0].id, 'web-2026-12-06-1206-all-updates');
+  assert.equal(list[0].title, '1206更新');
+  assert.equal(list[0].publishedAt, '2026-12-06');
   assert.doesNotMatch(JSON.stringify(list[0]), /v0\.0\.(19|20)/);
+  assert.equal(list[1].id, 'web-2026-12-03-1203-memory-repair');
+  assert.equal(list[1].title, '1203更新');
+  assert.equal(list[1].publishedAt, '2026-12-03');
   const previous=execFileSync('git',['-C',root,'show','7c79920:source/moyun.single.html'],{encoding:'utf8',maxBuffer:12*1024*1024});
   const previousConstants=previous.slice(previous.indexOf('const MOYUN_PROJECT_INTRO ='),previous.indexOf('function deepClone(o)'));
-  assert.deepEqual(list[3],new Function(previousConstants+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
+  assert.deepEqual(list[4],new Function(previousConstants+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
   const v20=execFileSync('git',['-C',root,'show','73bee71:source/moyun.single.html'],{encoding:'utf8',maxBuffer:12*1024*1024});
-  assert.deepEqual(list[2],new Function(v20.slice(v20.indexOf('const MOYUN_PROJECT_INTRO ='),v20.indexOf('function deepClone(o)'))+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
+  assert.deepEqual(list[3],new Function(v20.slice(v20.indexOf('const MOYUN_PROJECT_INTRO ='),v20.indexOf('function deepClone(o)'))+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
   const settingsRelease=execFileSync('git',['-C',root,'show','97f8496:source/moyun.single.html'],{encoding:'utf8',maxBuffer:12*1024*1024});
-  assert.deepEqual(list[1],new Function(settingsRelease.slice(settingsRelease.indexOf('const MOYUN_PROJECT_INTRO ='),settingsRelease.indexOf('function deepClone(o)'))+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
+  assert.deepEqual(list[2],new Function(settingsRelease.slice(settingsRelease.indexOf('const MOYUN_PROJECT_INTRO ='),settingsRelease.indexOf('function deepClone(o)'))+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
   assert.equal(new Set(list.map(item=>item.id)).size, list.length);
   history.forEach((commit,index) => {
     const original = execFileSync('git', ['-C',root,'show',commit+':source/moyun.single.html'], {encoding:'utf8',maxBuffer:12*1024*1024});
@@ -41,7 +44,7 @@ test('1203 notice leads the list and historical notices retain their exact origi
     const end = original.indexOf(String.fromCharCode(10) + '});', start) + 4;
     assert.ok(start >= 0 && end > start, commit);
     const expected = new Function(original.slice(start,end) + ';return WEB_UPDATE_ANNOUNCEMENT;')();
-    assert.deepEqual(list[index + 4], expected, commit);
+    assert.deepEqual(list[index + 5], expected, commit);
   });
 });
 
