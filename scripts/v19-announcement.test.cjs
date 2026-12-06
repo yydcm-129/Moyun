@@ -21,12 +21,15 @@ function app(seen = {}, width = 360, singleNotice = false) {
   return {state,records};
 }
 
-test('1203 notice leads the list and historical notices retain their exact original objects', () => {
+test('1206 notice leads the list and all historical notices retain their exact original objects', () => {
   assert.equal(list.length, history.length + 5);
   assert.equal(list[0].id, 'web-2026-12-06-1206-all-updates');
   assert.equal(list[0].title, '1206更新');
   assert.equal(list[0].publishedAt, '2026-12-06');
   assert.doesNotMatch(JSON.stringify(list[0]), /v0\.0\.(19|20)/);
+  const currentNotice=JSON.stringify(list[0]);
+  for(const item of ['记忆恢复基础模式','只发送目标章节正文','章节正文','角色分类','辅助功能','生图世界书','白鸟','Gemini 测试输入','MYE-HTTP_400','MYE-HTTP_503','MYE-API','MYE-TIMEOUT','完整诊断 JSON','可能含书稿'])assert.ok(currentNotice.includes(item),item);
+  assert.match(JSON.stringify(list[0].sections.find(section=>section.key==='error-log-1206')),/分享前请先检查/);
   assert.equal(list[1].id, 'web-2026-12-03-1203-memory-repair');
   assert.equal(list[1].title, '1203更新');
   assert.equal(list[1].publishedAt, '2026-12-03');
