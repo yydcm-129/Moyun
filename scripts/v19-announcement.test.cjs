@@ -21,25 +21,28 @@ function app(seen = {}, width = 360, singleNotice = false) {
   return {state,records};
 }
 
-test('1206 notice leads the list and all historical notices retain their exact original objects', () => {
-  assert.equal(list.length, history.length + 5);
-  assert.equal(list[0].id, 'web-2026-12-06-1206-all-updates');
-  assert.equal(list[0].title, '1206更新');
-  assert.equal(list[0].publishedAt, '2026-12-06');
+test('1218 notice leads the list and all historical notices retain their exact original objects', () => {
+  assert.equal(list.length, history.length + 6);
+  assert.equal(list[0].id, 'web-2026-12-18-1218-native-style-distiller');
+  assert.equal(list[0].title, '1218更新');
+  assert.equal(list[0].publishedAt, '2026-12-18');
   assert.doesNotMatch(JSON.stringify(list[0]), /v0\.0\.(19|20)/);
   const currentNotice=JSON.stringify(list[0]);
-  for(const item of ['记忆恢复基础模式','只发送目标章节正文','章节正文','角色分类','辅助功能','生图世界书','白鸟','Gemini 测试输入','MYE-HTTP_400','MYE-HTTP_503','MYE-API','MYE-TIMEOUT','完整诊断 JSON','可能含书稿'])assert.ok(currentNotice.includes(item),item);
-  assert.match(JSON.stringify(list[0].sections.find(section=>section.key==='error-log-1206')),/分享前请先检查/);
-  assert.equal(list[1].id, 'web-2026-12-03-1203-memory-repair');
-  assert.equal(list[1].title, '1203更新');
-  assert.equal(list[1].publishedAt, '2026-12-03');
+  for(const item of ['喜欢蒸馏文风','多轮蒸馏','合并','每本书有自己的文风','复制其他书','取消原来的喜欢','卸载蒸馏器','外部范文','TXT','Markdown','JSONL','30000 字','20 MB'])assert.ok(currentNotice.includes(item),item);
+  assert.equal(list[1].id, 'web-2026-12-06-1206-all-updates');
+  assert.equal(list[1].title, '1206更新');
+  assert.equal(list[1].publishedAt, '2026-12-06');
+  assert.match(JSON.stringify(list[1].sections.find(section=>section.key==='error-log-1206')),/分享前请先检查/);
+  assert.equal(list[2].id, 'web-2026-12-03-1203-memory-repair');
+  assert.equal(list[2].title, '1203更新');
+  assert.equal(list[2].publishedAt, '2026-12-03');
   const previous=execFileSync('git',['-C',root,'show','7c79920:source/moyun.single.html'],{encoding:'utf8',maxBuffer:12*1024*1024});
   const previousConstants=previous.slice(previous.indexOf('const MOYUN_PROJECT_INTRO ='),previous.indexOf('function deepClone(o)'));
-  assert.deepEqual(list[4],new Function(previousConstants+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
+  assert.deepEqual(list[5],new Function(previousConstants+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
   const v20=execFileSync('git',['-C',root,'show','73bee71:source/moyun.single.html'],{encoding:'utf8',maxBuffer:12*1024*1024});
-  assert.deepEqual(list[3],new Function(v20.slice(v20.indexOf('const MOYUN_PROJECT_INTRO ='),v20.indexOf('function deepClone(o)'))+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
+  assert.deepEqual(list[4],new Function(v20.slice(v20.indexOf('const MOYUN_PROJECT_INTRO ='),v20.indexOf('function deepClone(o)'))+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
   const settingsRelease=execFileSync('git',['-C',root,'show','97f8496:source/moyun.single.html'],{encoding:'utf8',maxBuffer:12*1024*1024});
-  assert.deepEqual(list[2],new Function(settingsRelease.slice(settingsRelease.indexOf('const MOYUN_PROJECT_INTRO ='),settingsRelease.indexOf('function deepClone(o)'))+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
+  assert.deepEqual(list[3],new Function(settingsRelease.slice(settingsRelease.indexOf('const MOYUN_PROJECT_INTRO ='),settingsRelease.indexOf('function deepClone(o)'))+';return WEB_UPDATE_ANNOUNCEMENTS[0];')());
   assert.equal(new Set(list.map(item=>item.id)).size, list.length);
   history.forEach((commit,index) => {
     const original = execFileSync('git', ['-C',root,'show',commit+':source/moyun.single.html'], {encoding:'utf8',maxBuffer:12*1024*1024});
@@ -47,7 +50,7 @@ test('1206 notice leads the list and all historical notices retain their exact o
     const end = original.indexOf(String.fromCharCode(10) + '});', start) + 4;
     assert.ok(start >= 0 && end > start, commit);
     const expected = new Function(original.slice(start,end) + ';return WEB_UPDATE_ANNOUNCEMENT;')();
-    assert.deepEqual(list[index + 5], expected, commit);
+    assert.deepEqual(list[index + 6], expected, commit);
   });
 });
 

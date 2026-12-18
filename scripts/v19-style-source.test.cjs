@@ -13,6 +13,8 @@ function runtime(reply){
   requireModuleRequest:key=>({ok:true,model:key+'-mock',adapterId:'gemini-generate'}),fetchAdapterCompletion:async(req,msg,options)=>{requests.push({req,msg,options});return {text:reply?await reply(requests.length,c):validStyle()};},getAdapterCompletionText:result=>result.text,parseAiStructuredJson:text=>JSON.parse(text),
   cleanNarrativeChapterContent:ch=>ch.content,getChapterParagraphs:ch=>ch.content.split(/\n\n/).map(text=>({text})),getDisplayChapterTitle:ch=>ch.title,getCleanWordCount:text=>text.length,openConfirm(){},nextTick:async()=>{},showSettings_modal:ref(false),mobileSidebarOpen:ref(false)};
  vm.createContext(c);vm.runInContext(section('    const FAVORITE_DISTILL_RULES =','    const currentWritingStyleId =')+'\n'+section('    function getCurrentStylePrompt()','    function getStyleById(')+'\n'+section('    function getMergedStylePrompt()','    /* ═══ 生命周期 ═══ */')+'\n;globalThis.api={rules:FAVORITE_DISTILL_RULES,get state(){return styleSource.value;},get busy(){return isDistillingStyle.value;},get rows(){return styleMaterialRows.value;},get chars(){return selectedStyleChars.value;},set scope(value){favoriteScope.value=value;},openStyleSource,setStyleSourceMode,toggleStyleMaterial,isStyleCopyUpdated,refreshStyleCopy,anonymizeFavoriteMaterials,favoriteStylePrompt,getCurrentStylePrompt,getMergedStylePrompt,validateDistilledStyle,distillFavoriteStyle,removeFavorite};',c);
+ c.AbortController=AbortController;
+ vm.runInContext(section('    let _bookScopedAiRunSequence =','    function cancelBookScopedAiRuns('),c);
  return {c,api:c.api,current,other,local,foreign,requests,saves,toasts,localRow:{...local,bookId:'a',bookTitle:'本书'},foreignRow:{...foreign,bookId:'b',bookTitle:'别书'}};
 }
 function validStyle(extra=''){

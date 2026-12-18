@@ -10,7 +10,7 @@
 <script src="./assets/vendor/tailwind-3.4.17.js" defer></script>
 <script src="./assets/vendor/marked.umd.js"></script>
 <script src="./assets/vendor/diff_match_patch.js"></script>
-<link rel="stylesheet" href="./assets/css/moyun.css?v=205c82e593a9">
+<link rel="stylesheet" href="./assets/css/moyun.css?v=996514a59955">
 </head>
 
 <body class="flex overflow-hidden">
@@ -1142,10 +1142,27 @@
       <!-- 文风选择器 -->
       <div>
         <label class="label">文风设置</label>
-        <select :value="isSnowwingPresetLocked() ? '' : currentWritingStyleId" @change="currentWritingStyleId=$event.target.value;saveData()" class="select-field w-full text-sm mb-2">
+        <select aria-label="本书文风" :value="styleSource.mode==='favorites' ? '__favorites' : currentWritingStyleId" @change="selectBookStyle($event.target.value)" class="select-field w-full text-sm mb-2" style="min-height:44px">
+          <option v-if="styleSource.mode==='favorites'" value="__favorites" disabled>喜欢范文（当前分支）</option>
           <option value="">无（默认风格）</option>
-          <option v-for="s in writingStyles" :key="s.id" :value="s.id">{{ s.importBatch ? '[导入 '+s.importBatch+'] ' : '[本地] ' }}{{ s.name }}</option>
+          <option v-for="s in writingStyles" :key="s.id" :value="s.id">{{ styleOptionLabel(s) }}</option>
         </select>
+        <p class="text-xs mb-2 break-words" data-style-status role="status" style="color:var(--tx2)">{{ bookStyleStatus }}</p>
+        <div class="flex flex-wrap gap-2 mb-2">
+          <button type="button" class="btn-ghost text-xs" style="min-height:44px" @click="openFavoriteDistill()">从喜欢蒸馏文风</button>
+          <button v-if="styleDistiller" type="button" class="btn-ghost text-xs" style="min-height:44px" @click="openDistiller()">插件 · 导入外部文本</button>
+        </div>
+        <details v-if="books.length>1" class="mb-2 text-xs distill-panel" @toggle="copyStyleOpen=$event.target.open" :key="currentBookId">
+          <summary>复用其他书的文风</summary>
+          <div v-if="copyStyleOpen" class="space-y-2">
+            <p>只复制规则和禁忌。之后两本书可分别修改和切换。</p>
+            <select v-model="copyStyleKey" aria-label="其他书的文风" class="select-field w-full text-xs">
+              <option value="">{{ otherBookStyles.length ? '选择书籍和文风' : '其他书还没有保存文风' }}</option>
+              <option v-for="item in otherBookStyles" :key="item.key" :value="item.key">{{ item.title }} · {{ styleOptionLabel(item.style) }}</option>
+            </select>
+            <button type="button" class="btn-ghost w-full" :disabled="!copyStyleKey || isDistillingStyle" @click="copyBookStyle">复制到本书并使用</button>
+          </div>
+        </details>
         <div v-if="getCurrentStylePrompt()" class="text-[11px] p-2 rounded-md line-clamp-3" style="background:var(--bg-inset);color:var(--tx3);line-height:1.5">
           {{ getCurrentStylePrompt() }}
         </div>
@@ -1170,18 +1187,20 @@
         </div>
         <span v-if="getStyleById(currentWritingStyleId)" class="moyun-role-badge" :class="getStyleById(currentWritingStyleId).importBatch ? 'moyun-origin-new' : ''">{{ presetOriginLabel(getStyleById(currentWritingStyleId), writingStyles.findIndex(s=>s.id===currentWritingStyleId)) }}</span>
         <!-- 编辑当前文风 -->
-        <div v-if="currentWritingStyleId && getStyleById(currentWritingStyleId)" class="mt-2">
+        <div v-if="styleSource.mode!=='favorites' && currentWritingStyleId && getStyleById(currentWritingStyleId)" class="mt-2">
           <div class="flex gap-2 items-center mb-1">
             <input v-model="getStyleById(currentWritingStyleId).name" @change="saveData()" placeholder="文风名称" class="input-field text-xs flex-1">
             <button v-if="!getStyleById(currentWritingStyleId).isBuiltin" @click="deleteWritingStyle(currentWritingStyleId)" class="text-[10px] px-3 py-1 rounded-md shrink-0" style="background:var(--err-soft);color:var(--err)">删除</button>
           </div>
           <textarea v-model="getStyleById(currentWritingStyleId).prompt" @change="saveData()" rows="3" placeholder="文风规则..." class="textarea-field text-xs"></textarea>
+          <textarea v-if="isSavedStyle(getStyleById(currentWritingStyleId))" v-model="getStyleById(currentWritingStyleId).forbidden" @change="saveData()" rows="2" aria-label="文风禁忌" placeholder="要避免的写法" class="textarea-field text-xs"></textarea>
         </div>
       </div>
 
       <div class="divider"></div>
       <div data-settings-section="favorites">
         <label class="label">喜欢查看</label>
+        <button type="button" class="btn-ghost text-xs mb-2" style="min-height:44px" @click="openFavoriteDistill(favoriteScope==='all')">用喜欢的文字蒸馏</button>
         <div class="flex flex-wrap gap-2 mb-2"><button type="button" class="btn-ghost" style="min-height:44px" @click="favoriteScope='current'">当前书籍</button><button type="button" class="btn-ghost" style="min-height:44px" @click="favoriteScope='all'">全部书籍</button></div>
         <material-list :rows="favoriteMaterialRows" @jump="jumpToFavorite" @remove="removeFavorite" @update="updateFavorite"></material-list>
       </div>
@@ -3484,7 +3503,27 @@
       <div data-moyun-hosted-modal-body class="flex-1 overflow-y-auto p-5 space-y-3" :style="getModHostedModalBodyStyle(entry)">
         <div v-for="component in getModHostedVisibleComponents(entry.mod, entry.view)" :key="component.id" :id="getModHostedQuickNavTargetId(entry, component)" :data-moyun-hosted-quick-nav-target="component.id || component.tableId || component.type" tabindex="-1" class="rounded-lg p-3" :style="getModHostedComponentStyle(entry, component)">
           <div v-if="component.title && component.type!=='collapsibleGroup'" class="text-xs font-bold mb-1" :style="getModHostedComponentTitleStyle(entry, component)">{{ component.title }}</div>
-          <div v-if="component.type==='text'" class="text-xs leading-relaxed whitespace-pre-wrap" :style="getModHostedTextStyle(entry, component)">{{ component.text }}</div>
+          <div v-if="isStyleDistiller(entry.mod) && component.toolId==='owDistillSingleShot' && component.type==='aiToolForm'" class="distill-panel text-xs space-y-2" data-distill-panel>
+            <p role="status" data-style-status>{{ bookStyleStatus }}</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn-ghost" @click="$event.currentTarget.nextElementSibling.click()">导入文件</button>
+              <input hidden type="file" multiple accept=".txt,.md,.jsonl,text/plain,text/markdown" aria-label="导入范文文件" @change="importDistillFiles">
+              <button type="button" class="btn-ghost" @click="appendDistillChapter">加入当前章</button>
+              <button type="button" class="btn-ghost" :aria-expanded="distill.showLikes" @click="distill.showLikes=!distill.showLikes">喜欢 · {{ distill.keys.length }}</button>
+            </div>
+            <distill-likes v-if="distill.showLikes" :draft="distill" :clips="distillClips"></distill-likes>
+            <textarea v-model="distill.text" rows="5" class="textarea-field text-sm" aria-label="蒸馏范文" placeholder="粘贴范文，或导入 TXT、Markdown、聊天 JSONL。多份材料会合并提炼。"></textarea>
+            <div class="flex items-center flex-wrap justify-between gap-1">
+              <span :style="{color:distillMaterial.length>distillLimit?'var(--err)':'inherit'}">共 {{ distillMaterial.length }} / {{ distillLimit }} 字</span>
+              <button type="button" class="btn-ghost" @click="clearDistillDraft" :disabled="isDistillingStyle || distill.reading">清空素材</button>
+            </div>
+            <details v-if="distill.keys.length"><summary>预览本次合并的范文</summary><p class="whitespace-pre-wrap distill-likes">{{ distillMaterial }}</p></details>
+            <p v-if="distillMaterial.length>distillLimit" style="color:var(--err)">请删减或分次蒸馏，再合并文风。超出部分不会自动截取。</p>
+            <p>点击后发送以上素材给写作模型，格式不合格时会再请求一次。固定后每章沿用规则和禁忌，素材只在本页暂存。</p>
+            <button type="button" class="btn-primary w-full" :disabled="isDistillingStyle || distill.reading || !distillMaterial || distillMaterial.length>distillLimit" @click="distillFavoriteStyle(entry.mod)">{{ isDistillingStyle?'蒸馏中…':distill.reading?'读取中…':'蒸馏并固定到本书' }}</button>
+            <p v-if="distill.message" role="status">{{ distill.message }}</p>
+          </div>
+          <div v-else-if="component.type==='text'" class="text-xs leading-relaxed whitespace-pre-wrap" :style="getModHostedTextStyle(entry, component)">{{ component.text }}</div>
           <div v-else-if="component.type==='stat'" class="text-xs" :style="getModHostedTextStyle(entry, component)"><b class="text-lg mr-1" :style="getModHostedAccentStyle(entry)">{{ component.value }}</b>{{ component.text }}</div>
           <ul v-else-if="component.type==='list'" class="text-xs leading-relaxed space-y-1" :style="getModHostedListStyle(entry, component)">
             <li v-for="item in component.items" :key="String(item)">{{ item.label || item.title || item }}</li>
@@ -3615,6 +3654,24 @@
             </div>
           </div>
           <div v-else-if="component.type==='dataTable'" class="text-xs leading-relaxed space-y-2" :style="getModHostedTextStyle(entry, component)">
+            <div v-if="isStyleDistiller(entry.mod) && component.tableId==='distilledStyles'" class="distill-panel space-y-2">
+              <p>{{ bookStyleStatus }}</p>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="btn-ghost" @click="importModHostedViewTable(entry.mod,component)">导入文风</button>
+                <button type="button" class="btn-ghost" @click="exportModHostedViewTable(entry.mod,component)">导出文风库</button>
+                <button v-if="styleSource.mode==='library' && getStyleById(currentWritingStyleId)?.distilledRowId" type="button" class="btn-ghost" @click="selectBookStyle('')">取消固定</button>
+              </div>
+              <div v-for="row in getModHostedViewComponentData(entry.mod,component).rows" :key="row.id" class="p-2 rounded-lg" style="background:var(--bg-inset)">
+                <b>{{ row.name || '未命名文风' }}</b>
+                <p>{{ row.summary || String(row.prompt || '').slice(0,80) }}</p>
+                <details><summary>查看写作规则</summary><p class="whitespace-pre-wrap">{{ row.prompt }}</p><p v-if="row.forbidden">避免：{{ row.forbidden }}</p></details>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" class="btn-ghost" :disabled="!String(row.prompt || '').trim() || row.enabled===false" @click="pinDistilledStyle(entry.mod,row)">{{ isPinnedStyle(row) ? '已固定到本书' : '固定到本书' }}</button>
+                  <button type="button" class="btn-ghost" @click="exportModHostedViewTableRow(entry.mod,component,row)">导出</button>
+                </div>
+              </div>
+            </div>
+            <template v-if="!isStyleDistiller(entry.mod) || entry.view.id!=='ow-distill-modal'">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="font-bold" :style="getModHostedComponentTitleStyle(entry, component)">{{ getModHostedViewComponentData(entry.mod, component)?.schema?.title || component.tableId }} · {{ getModHostedViewComponentData(entry.mod, component)?.rows?.length || 0 }} 条记录</div>
@@ -3646,6 +3703,7 @@
               </div>
             </div>
             <div v-else class="text-center py-8 text-xs" :style="getModHostedFineTextStyle(entry)">暂无记录，可新增、导入示例，或运行分析写入。</div>
+            </template>
           </div>
           <div v-else-if="component.type==='modelList'" class="text-xs leading-relaxed space-y-2" :style="getModHostedTextStyle(entry, component)">
             <div class="flex items-center justify-between gap-2">
@@ -5441,6 +5499,45 @@
 <!-- ════════════════════════════════════════════
      全局设置面板
      ════════════════════════════════════════════ -->
+<div v-if="nativeDistill.open" data-moyun-modal="favorite-distill" role="dialog" aria-modal="true" aria-label="文风蒸馏" class="fixed inset-0 z-[95] flex items-center justify-center p-2 md:p-4" style="background:var(--overlay)">
+  <section data-moyun-modal-panel tabindex="-1" class="card distill-panel text-xs flex flex-col w-full min-w-0 max-w-xl overflow-hidden" style="max-height:92dvh">
+    <header class="px-4 py-2 flex items-center gap-2 justify-between shrink-0" style="border-bottom:1px solid var(--bd)">
+      <h3 class="font-bold text-base truncate" style="color:var(--tx)">文风蒸馏 · {{ novel.title || '本书' }}</h3>
+      <button type="button" class="btn-ghost shrink-0" data-moyun-modal-close @click="nativeDistill.open=false">关闭</button>
+    </header>
+    <div class="min-h-0 overflow-y-auto p-4 space-y-2">
+      <p role="status">{{ bookStyleStatus }}</p>
+      <fieldset :disabled="isDistillingStyle" class="space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" class="btn-ghost" :aria-pressed="!nativeDistill.multi" @click="nativeDistill.multi=false">首轮蒸馏</button>
+          <button type="button" class="btn-ghost" :aria-pressed="nativeDistill.multi" @click="nativeDistill.multi=true">多轮蒸馏</button>
+        </div>
+        <template v-if="nativeDistill.multi">
+          <p v-if="!nativeStyles.length">本书还没有从喜欢提炼的文风，请先做首轮蒸馏。</p>
+          <template v-else>
+            <p>选一份文风，加入喜欢继续提炼。也可以直接合并两份或更多文风。</p>
+            <div class="distill-likes" data-round-styles>
+              <label v-for="s in nativeStyles" :key="s.id" class="flex items-start gap-2 py-2">
+                <input type="checkbox" :checked="nativeDistill.bases.includes(s.id)" @change="toggleDistillClip(nativeDistill.bases,s.id)">
+                <span class="min-w-0"><b>{{ styleOptionLabel(s) }}</b><span class="block line-clamp-2">{{ s.prompt }}</span></span>
+              </label>
+            </div>
+          </template>
+        </template>
+        <p v-else>勾选喜欢的整章或段落，提炼一份新文风。</p>
+        <distill-likes :draft="nativeDistill" :clips="nativeClips"></distill-likes>
+        <details v-if="nativeRound.size"><summary>预览所选内容 · {{ nativeRound.size }} 字</summary><p class="whitespace-pre-wrap distill-likes">{{ nativeRound.preview }}</p></details>
+      </fieldset>
+      <p style="color:var(--tx3)">只用墨韵内的喜欢和本书的蒸馏结果。{{ styleDistiller ? '可从预设的插件入口导入外部文本。' : '导入外部文本需启用文风蒸馏器插件。' }}</p>
+    </div>
+    <footer class="px-4 py-3 space-y-2 shrink-0" style="border-top:1px solid var(--bd)">
+      <p v-if="nativeDistill.message" role="status" style="max-height:12dvh;overflow:auto">{{ nativeDistill.message }}</p>
+      <p v-else>发送给写作模型，格式不合格时重试一次。每轮另存，旧文风可在预设中切回。</p>
+      <p v-if="nativeRound.size>distillLimit" style="color:var(--err)">超过 {{ distillLimit }} 字，请减少勾选后分轮蒸馏。</p>
+      <button type="button" class="btn-primary w-full" :disabled="isDistillingStyle || !nativeRound.ready" @click="distillFavoriteStyle()">{{ isDistillingStyle ? '蒸馏中…' : '蒸馏并固定到本书' }} · {{ nativeDistill.keys.length }} 条喜欢{{ nativeDistill.multi ? ' / '+nativeRound.bases.length+' 份文风' : '' }}</button>
+    </footer>
+  </section>
+</div>
 <div v-if="showStyleSource" data-moyun-modal="style-source" role="dialog" aria-modal="true" aria-label="文风来源" class="fixed inset-0 z-[95] flex items-center justify-center md:p-4" style="background:var(--overlay)">
   <section data-moyun-modal-panel class="card flex flex-col w-full h-full md:h-auto md:max-h-[92vh] min-w-0" style="max-width:1100px">
     <header class="p-4 flex items-center justify-between gap-2"><span class="label">文风来源</span><button type="button" class="btn-ghost" style="min-height:44px" @click="showStyleSource=false">关闭</button></header>
@@ -5455,7 +5552,7 @@
         <div v-for="copy in styleSource.copies.filter(row=>isStyleCopyUpdated(row))" :key="copy.key" class="flex flex-wrap items-center gap-2 text-xs mt-2"><span>{{copy.chapterTitle}} · 来源有新版本</span><button type="button" class="btn-ghost" style="min-height:44px" @click="refreshStyleCopy(copy)">更新范文副本</button></div>
       </template>
     </div>
-    <footer class="p-4 shrink-0"><button v-if="styleSource.mode==='favorites' || isSnowwingPresetLocked()" type="button" class="btn-primary" style="min-height:44px" :disabled="!styleSource.copies.length || isDistillingStyle" v-moyun-tip="'会额外请求一次 AI；结果不合格时自动重试一次，可能再产生一次费用。'" @click="distillFavoriteStyle">{{isDistillingStyle?'提炼中…':'提炼文风'}}</button></footer>
+    <footer class="p-4 shrink-0"><button v-if="styleSource.mode==='favorites' || isSnowwingPresetLocked()" type="button" class="btn-primary" style="min-height:44px" :disabled="!styleSource.copies.length || isDistillingStyle" v-moyun-tip="'会额外请求一次 AI；结果不合格时自动重试一次，可能再产生一次费用。'" @click="distillFavoriteStyle()">{{isDistillingStyle?'提炼中…':'提炼文风'}}</button></footer>
   </section>
 </div>
 <div v-if="summaryBackfillPicker.open" data-moyun-modal="summary-backfill" role="dialog" aria-modal="true" aria-label="选择补摘要章节" class="fixed inset-0 z-[95] flex items-end md:items-center justify-center p-0 md:p-4" style="background:var(--overlay)">
@@ -7001,7 +7098,7 @@
 <!-- PART_1_END -->
 </div><!-- #app 结束 -->
 
-<script src="./assets/js/moyun.js?v=25461bf637d0"></script>
+<script src="./assets/js/moyun.js?v=355ced1c3665"></script>
 <!-- PART_1_END -->
 </body>
 </html>

@@ -54,7 +54,8 @@ const browserSteps = [
   { id: 'v20-character-batch', title: '角色分类、批量预览和手机点击命中（浏览器）', args: ['scripts/v19-outline-review-browser.cjs', '--character-batch'], browser: true },
   { id: 'v20-memory-classic', title: '基础逐章记忆、补录停批和最终写作请求（浏览器本地 mock）', args: ['scripts/v19-outline-review-browser.cjs', '--memory-classic'], browser: true },
   { id: 'v20-planning-wait', title: '细纲修改范围、白鸟接管与超时等待（浏览器本地 mock）', args: ['scripts/v19-outline-review-browser.cjs', '--planning-wait'], browser: true },
-  { id: 'v20-storage-performance', title: '存储增量、编辑响应、切书与关闭性能（浏览器）', args: ['scripts/v20-storage-browser.cjs', '--samples', '5'], browser: true }
+  { id: 'v20-storage-performance', title: '存储增量、编辑响应、切书与关闭性能（浏览器）', args: ['scripts/v20-storage-browser.cjs', '--samples', '5'], browser: true },
+  { id: 'v20-style-distiller', title: '本体喜欢蒸馏、按书固定与插件导入（浏览器本地 mock）', args: ['scripts/v19-outline-review-browser.cjs', '--style-distiller'], browser: true }
 ];
 
 const tail = (text, n) => String(text || '').split(/\r?\n/).slice(-n).join('\n');

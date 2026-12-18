@@ -1,0 +1,741 @@
+{
+  "_type": "moyun_mod_pack",
+  "apiVersion": "1.1",
+  "manifest": {
+    "id": "moyun.style.distiller.openwrite.merge",
+    "name": "墨韵 · 文风蒸馏器 1.6",
+    "description": "配合墨韵 v0.0.20 文风更新使用。从文件、正文和喜欢的片段提炼文风，固定到本书，继续写作时沿用。",
+    "author": "墨韵共创",
+    "version": "1.6.0",
+    "apiVersion": "1.1",
+    "homepage": "",
+    "tags": [
+      "文风",
+      "蒸馏",
+      "风格指南",
+      "OpenWrite",
+      "多蒸馏合并",
+      "聊天记录",
+      "正文页面",
+      "文风设置",
+      "防复述",
+      "喜欢",
+      "本书固定"
+    ]
+  },
+  "permissions": [
+    "prompt:write",
+    "storage:own",
+    "data:table",
+    "ai:request",
+    "assets:install",
+    "ui:settingsTab",
+    "ui:mainToolbar",
+    "ui:modal"
+  ],
+  "features": {
+    "styleDistillerOpenWrite": {
+      "enabled": true,
+      "title": "文风蒸馏器",
+      "entry": "modal",
+      "ui": "mainToolbar/settingsTab/modal",
+      "logic": "直接选取本地喜欢或导入文本，合并提炼并把规则和禁忌固定到本书。",
+      "createsDom": false,
+      "singleInstanceKey": "moyun.style.distiller.openwrite.merge"
+    }
+  },
+  "settingsSchema": {},
+  "ui": {
+    "mainToolbar": [
+      {
+        "enabled": true,
+        "title": "文风蒸馏器 1.6",
+        "desc": "导入文本、选择喜欢、固定本书文风",
+        "icon": "🧪",
+        "badge": "1.6",
+        "order": 10,
+        "variant": "card",
+        "buttons": [
+          {
+            "label": "🧪 打开蒸馏工作台",
+            "action": "openModModal",
+            "payload": {
+              "viewId": "ow-distill-modal",
+              "toast": "已打开文风蒸馏工作台"
+            }
+          },
+          {
+            "label": "🔀 多蒸馏合并",
+            "action": "openModModal",
+            "payload": {
+              "viewId": "ow-merge-modal",
+              "toast": "已打开多蒸馏合并"
+            }
+          }
+        ]
+      }
+    ],
+    "settingsTab": [
+      {
+        "enabled": true,
+        "title": "文风蒸馏器 1.6",
+        "desc": "导入文本、选择喜欢、固定本书文风",
+        "icon": "🧪",
+        "badge": "1.6",
+        "order": 11,
+        "variant": "card",
+        "payload": {
+          "stats": [
+            {
+              "label": "素材",
+              "value": "文本与喜欢"
+            },
+            {
+              "label": "适用范围",
+              "value": "本书正文"
+            }
+          ],
+          "sections": [
+            {
+              "title": "使用说明",
+              "open": true,
+              "content": "打开工作台，加入文件、当前章或喜欢的片段。蒸馏后自动固定，旧文风可单独选用。固定副本随书保存，可在文风设置中编辑或切换。"
+            }
+          ]
+        },
+        "buttons": [
+          {
+            "label": "🧪 蒸馏工作台",
+            "action": "openModModal",
+            "payload": {
+              "viewId": "ow-distill-modal",
+              "toast": "已打开蒸馏工作台"
+            }
+          },
+          {
+            "label": "🔀 多蒸馏合并",
+            "action": "openModModal",
+            "payload": {
+              "viewId": "ow-merge-modal",
+              "toast": "已打开多蒸馏合并"
+            }
+          },
+          {
+            "label": "安装示例文风",
+            "action": "applyModAssets",
+            "payload": {
+              "toast": "已把示例文风资产安装进「文风设置」"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "dataSchemas": {
+    "distilledStyles": {
+      "title": "蒸馏文风库",
+      "desc": "固定后会把规则和禁忌复制到文风设置。修改下方资料后可重新固定。删除记录不会删除本书副本。",
+      "position": "style",
+      "injectToPrompt": false,
+      "maxRowsInPrompt": 1,
+      "fields": [
+        {
+          "key": "name",
+          "label": "文风名称",
+          "type": "string"
+        },
+        {
+          "key": "summary",
+          "label": "风格概括",
+          "type": "string"
+        },
+        {
+          "key": "prompt",
+          "label": "文风规则",
+          "type": "textarea"
+        },
+        {
+          "key": "samples",
+          "label": "典型句样本",
+          "type": "textarea"
+        },
+        {
+          "key": "forbidden",
+          "label": "禁忌项",
+          "type": "textarea"
+        },
+        {
+          "key": "guide",
+          "label": "风格指南全文",
+          "type": "textarea"
+        }
+      ],
+      "exampleRows": []
+    },
+    "distillArchive": {
+      "title": "蒸馏存档（含范文）",
+      "desc": "手动存档表：可粘贴源范文与风格指南做备份；不注入提示词，也不参与生成。",
+      "position": "world",
+      "injectToPrompt": false,
+      "maxRowsInPrompt": 0,
+      "fields": [
+        {
+          "key": "name",
+          "label": "文风名称",
+          "type": "string"
+        },
+        {
+          "key": "guide",
+          "label": "风格指南全文",
+          "type": "textarea"
+        },
+        {
+          "key": "sourceText",
+          "label": "源范文",
+          "type": "textarea"
+        },
+        {
+          "key": "sourceType",
+          "label": "材料类型",
+          "type": "select",
+          "options": [
+            {
+              "label": "TXT/正文",
+              "value": "txt"
+            },
+            {
+              "label": "聊天记录JSONL",
+              "value": "chat"
+            },
+            {
+              "label": "合并蒸馏",
+              "value": "merge"
+            }
+          ]
+        }
+      ],
+      "exampleRows": []
+    }
+  },
+  "aiTools": {
+    "owDistillSingleShot": {
+      "title": "OpenWrite 式风格指南蒸馏",
+      "desc": "工作台蒸馏会检查风格指南并自动重试一次，成功后固定到本书。单独运行工具时在文风库手动选择。",
+      "category": "style-distiller",
+      "enabled": true,
+      "order": 1,
+      "taskType": "writing",
+      "modelKey": "writing",
+      "outputMode": "tableRows",
+      "targetTableId": "distilledStyles",
+      "saveResult": true,
+      "maxInputChars": 30000,
+      "maxTokens": 4096,
+      "requestTimeoutSec": 180,
+      "useNsfwMessages": false,
+      "writePolicy": {
+        "mode": "append"
+      },
+      "instruction": "你是文学风格分析师。你的唯一任务是从下面的小说文本样本中提炼写作风格，并输出一份风格指南。\n\n## 严格禁止\n- 禁止复述、转写、引用或输出原文内容本身（包括样本的开头、中间、结尾的任何段落）。\n- 你输出的每一句话都必须是对原文风格的分析，而不是原文本身。\n- 禁止保留原文中的专有名词（人名、地名、组织名、道具名）；示例一律原创，用中性代称（他、她、那座城）。\n- 禁止使用「文笔细腻」「意境深远」「画面感强」等空泛形容词，每条规则必须可执行。\n\n## 输入判别（先做再分析）\n- 若输入是聊天记录 JSONL：只分析 role=assistant（AI）消息的文本，忽略 role=user 行与命令前缀；内嵌 HTML/CSS 界面块不是正文，剥离后分析。\n- 若输入是角色卡定义（含 name+description+first_mes 等角色字段、chara_card_v3 规格）或角色外貌/性格解析清单：这不是可蒸馏的正文样本，输出空数组 [] 并结束。",
+      "promptTemplate": "请对【用户输入】sourceText 中的范文执行文风蒸馏，按下面的 Markdown 模板输出一份写作风格指南。\n\n## 输出格式（直接输出以下结构，不要任何开场白、解释或多余内容）\n\n---\nname: [风格名，4-10字]\ndescription: [一句话风格概括，30字以内]\n---\n\n# 写作风格指南\n\n## 风格概述\n[2-3句话描述整体风格]\n\n## 核心特点\n- 叙事视角：[说明]\n- 语言风格：[说明]\n- 对话特点：[说明]\n- 描写手法：[说明]\n\n## 特色表达\n列举5-10个特色词汇或表达方式\n\n## 写作示例\n### 推荐写法\n[1-2个按该文风原创的简短示例]\n### 避免写法\n[1-2个该文风明确不会出现的写法示例]\n\n## 注意事项\n[2-3条关键要点]\n\n## JSON 输出包装\n风格指南正文写完后，另起一行输出分隔符 <<<JSON>>> ，随后输出一个 JSON 对象（不要 Markdown 代码块）：\n{\"name\":\"风格名\",\"summary\":\"30字内概括\",\"prompt\":\"可执行文风规则，500字符内，含句式/节奏/口吻/感官/情绪指令与禁令\",\"samples\":\"典型句4句，\\n分隔，按该文风原创\",\"forbidden\":\"禁忌项，\\n分隔\",\"guide\":\"完整风格指南 Markdown 全文\"}\nguide 字段必须与正文指南一致。只输出指南 + <<<JSON>>> + JSON，不要其他内容。\n\n【范文】\n{{input.materialText}}",
+      "inputSchema": [
+        {
+          "key": "materialText",
+          "label": "范文文本（TXT/聊天记录JSONL/正文）",
+          "type": "textarea",
+          "required": false,
+          "placeholder": "留空 = 自动使用当前章节正文；或粘贴 TXT / 聊天记录 JSONL 全文",
+          "desc": "支持三种材料（任选其一贴入，超长可分次蒸馏后用「合并蒸馏」拼合）：\n① TXT / 小说正文：直接粘贴纯文本。\n② 墨韵正文页面：留空本栏即可——已自动填充当前章节正文（无需手贴）。\n③ 聊天记录（RP 导出 JSONL）：粘贴文件内容。两种形态都支持：带 header 的 {type:\"rp-hub-branch-chat\"} 多分支导出，或无 header 的逐行 {role:\"assistant\"/\"user\"} 消息。\n  - 系统只蒸馏 AI（assistant）消息的文风，user 指令行自动忽略。\n  - 会自动剥离 AI 消息内嵌的 HTML/CSS 界面块（<!DOCTYPE html>...</style> 等）与命令前缀（/send、/捏人完毕 等）。\n  - 角色卡 JSON（chara_card_v3、含 data.description/first_mes 的定义文件）与角色解析 TXT（外貌/性格清单）不是对话记录，禁止用于文风蒸馏——贴了也会被提示词层判别并拒绝。"
+        },
+        {
+          "key": "scope",
+          "label": "蒸馏范围",
+          "type": "string",
+          "default": "当前章",
+          "desc": "如「第 1 章」「全书节选 5000 字」；仅用于日志展示。"
+        }
+      ]
+    },
+    "owDistillRetry": {
+      "title": "防复述重试（校验话术）",
+      "desc": "OpenWrite 的校验重试话术：当上次蒸馏输出被判定为复述原文（缺少章节标题、出现原文段落）时，把上次输出与原文一起提交本工具强制重做。",
+      "category": "style-distiller",
+      "enabled": true,
+      "order": 2,
+      "taskType": "writing",
+      "modelKey": "writing",
+      "outputMode": "tableRows",
+      "targetTableId": "distilledStyles",
+      "saveResult": true,
+      "maxInputChars": 30000,
+      "maxTokens": 4096,
+      "requestTimeoutSec": 180,
+      "useNsfwMessages": false,
+      "writePolicy": {
+        "mode": "append"
+      },
+      "instruction": "你是文学风格分析师。上一次的蒸馏输出不合格，本次必须产出严格符合格式的风格分析指南。",
+      "promptTemplate": "你上一次的输出不符合要求：你直接复述或转写了原文，而没有进行风格分析。\n\n请重新分析下面的文本样本，严格遵守：\n1. 禁止输出、复述、转写或引用原文的任何段落。\n2. 只输出风格分析指南，正文必须包含「## 风格概述」「## 核心特点」「## 写作示例」等章节标题，禁止把原文当作正文。\n\n输出格式（不要有任何开场白）：\n---\nname: [风格名]\ndescription: [一句话概括]\n---\n\n# 写作风格指南\n（正文含：## 风格概述 / ## 核心特点 / ## 特色表达 / ## 写作示例（### 推荐写法、### 避免写法）/ ## 注意事项）\n\n## JSON 输出包装\n风格指南正文写完后，另起一行输出分隔符 <<<JSON>>> ，随后输出一个 JSON 对象（不要 Markdown 代码块）：\n{\"name\":\"风格名\",\"summary\":\"30字内概括\",\"prompt\":\"可执行文风规则，500字符内，含句式/节奏/口吻/感官/情绪指令与禁令\",\"samples\":\"典型句4句，\\n分隔，按该文风原创\",\"forbidden\":\"禁忌项，\\n分隔\",\"guide\":\"完整风格指南 Markdown 全文\"}\nguide 字段必须与正文指南一致。只输出指南 + <<<JSON>>> + JSON，不要其他内容。\n\n## 上次的不合格输出\n{{input.lastOutput}}\n\n## 文本样本（供重新分析，禁止复制）\n{{input.sourceText}}",
+      "inputSchema": [
+        {
+          "key": "lastOutput",
+          "label": "上次不合格输出",
+          "type": "textarea",
+          "required": true,
+          "placeholder": "粘贴上次蒸馏的完整返回",
+          "desc": "从「最近一次蒸馏返回」里复制。"
+        },
+        {
+          "key": "sourceText",
+          "label": "范文文本（原文）",
+          "type": "textarea",
+          "required": true,
+          "placeholder": "与上次相同的范文",
+          "desc": "与上次蒸馏相同的一份材料。"
+        }
+      ]
+    },
+    "owMergeStyles": {
+      "title": "多蒸馏合并（二次蒸馏）",
+      "desc": "把多条已蒸馏的风格指南合并蒸馏成一条新的综合文风；可选附一段范文做对齐校准。",
+      "category": "style-distiller",
+      "enabled": true,
+      "order": 3,
+      "taskType": "writing",
+      "modelKey": "writing",
+      "outputMode": "tableRows",
+      "targetTableId": "distilledStyles",
+      "saveResult": true,
+      "maxInputChars": 30000,
+      "maxTokens": 4096,
+      "requestTimeoutSec": 180,
+      "useNsfwMessages": false,
+      "writePolicy": {
+        "mode": "append"
+      },
+      "instruction": "你是文风融合专家。任务：把用户提供的多条写作风格指南合并蒸馏为一条统一的风格指南。\n\n## 合并原则\n- 提取各指南的共性风格骨架（叙事视角、节奏、口吻的交集）。\n- 冲突项（如一个禁用短句、一个要求短句）以第一条指南为优先，并在「注意事项」中注明取舍。\n- 禁止简单拼接；产出一份读起来像单一作者风格的可执行指南。\n- 延续防复述禁令：指南与示例中不得出现任何源指南/范文中的专有名词与原文段落。",
+      "promptTemplate": "请把下方【待合并风格指南】合并蒸馏为一份新的写作风格指南，格式与单次蒸馏一致：\n\n请对【用户输入】sourceText 中的范文执行文风蒸馏，按下面的 Markdown 模板输出一份写作风格指南。\n\n## 输出格式（直接输出以下结构，不要任何开场白、解释或多余内容）\n\n---\nname: [风格名，4-10字]\ndescription: [一句话风格概括，30字以内]\n---\n\n# 写作风格指南\n\n## 风格概述\n[2-3句话描述整体风格]\n\n## 核心特点\n- 叙事视角：[说明]\n- 语言风格：[说明]\n- 对话特点：[说明]\n- 描写手法：[说明]\n\n## 特色表达\n列举5-10个特色词汇或表达方式\n\n## 写作示例\n### 推荐写法\n[1-2个按该文风原创的简短示例]\n### 避免写法\n[1-2个该文风明确不会出现的写法示例]\n\n## 注意事项\n[2-3条关键要点]\n\n## JSON 输出包装\n风格指南正文写完后，另起一行输出分隔符 <<<JSON>>> ，随后输出一个 JSON 对象（不要 Markdown 代码块）：\n{\"name\":\"风格名\",\"summary\":\"30字内概括\",\"prompt\":\"可执行文风规则，500字符内，含句式/节奏/口吻/感官/情绪指令与禁令\",\"samples\":\"典型句4句，\\n分隔，按该文风原创\",\"forbidden\":\"禁忌项，\\n分隔\",\"guide\":\"完整风格指南 Markdown 全文\"}\nguide 字段必须与正文指南一致。只输出指南 + <<<JSON>>> + JSON，不要其他内容。\n\n## 待合并风格指南\n{{input.styleGuides}}\n\n## 校准范文（可选，仅用于核对合并后的语感，禁止复述）\n{{input.sourceText}}",
+      "inputSchema": [
+        {
+          "key": "styleGuides",
+          "label": "待合并的风格指南",
+          "type": "textarea",
+          "required": true,
+          "placeholder": "按「【文风A名称】指南全文…」逐条粘贴，多条直接换行分隔",
+          "desc": "把多条已蒸馏的风格指南合并为一条新文风。把要合并的内容按「【文风A名称】…全文…」的格式拼接后贴入，来源有三处：\n① 「蒸馏文风库」表中各行「风格指南」字段全文（表格里可选中复制）；\n② 「文风设置」中的自定义文风 prompt（预设页 → 文风设置 里复制）；\n③ 其他工具导出的 SKILL.md / 风格指南文本。\n可选：贴一段新范文（sourceText 留空则只用已有指南做纯合并）。"
+        },
+        {
+          "key": "mergeName",
+          "label": "合并后文风名",
+          "type": "string",
+          "default": "融合文风",
+          "desc": "作为新记录名称，同名结果也单独保留。"
+        },
+        {
+          "key": "sourceText",
+          "label": "校准范文（可选）",
+          "type": "textarea",
+          "required": false,
+          "placeholder": "留空 = 纯指南合并",
+          "desc": "贴一段范文可让合并结果贴合语感；不参与复述。"
+        }
+      ]
+    },
+    "owTestWrite": {
+      "title": "文风试写预览",
+      "desc": "使用本书当前文风试写约 200 字。",
+      "category": "style-distiller",
+      "enabled": true,
+      "order": 4,
+      "taskType": "writing",
+      "modelKey": "writing",
+      "outputMode": "text",
+      "saveResult": true,
+      "maxInputChars": 6000,
+      "useNsfwMessages": false,
+      "instruction": "按本书文风试写约 200 字，只输出正文。",
+      "promptTemplate": "场景：{{input.scene}}",
+      "inputSchema": [
+        {
+          "key": "scene",
+          "label": "示范场景",
+          "type": "select",
+          "default": "dialogue",
+          "options": [
+            {
+              "label": "对话场景",
+              "value": "dialogue"
+            },
+            {
+              "label": "心理描写",
+              "value": "psychology"
+            },
+            {
+              "label": "动作场面",
+              "value": "action"
+            },
+            {
+              "label": "环境描写",
+              "value": "scene"
+            }
+          ],
+          "desc": "选择一个场景检验文风在不同类型段落中的表现。"
+        }
+      ]
+    }
+  },
+  "workflows": {
+    "owSingleShotDistill": {
+      "title": "🧪 OpenWrite 式蒸馏主流程",
+      "desc": "使用工具输入蒸馏，完成后在文风库选择。",
+      "category": "style-distiller",
+      "enabled": true,
+      "order": 1,
+      "saveRunLog": true,
+      "confirmBeforeRun": false,
+      "steps": [
+        {
+          "id": "notify-start",
+          "title": "开始提示",
+          "type": "toast",
+          "value": "🧪 开始 OpenWrite 式风格蒸馏（材料为空时自动取当前正文）",
+          "payload": {
+            "toastType": "info"
+          }
+        },
+        {
+          "id": "single-shot",
+          "title": "执行风格指南蒸馏",
+          "type": "aiTool",
+          "toolId": "owDistillSingleShot",
+          "saveResult": true,
+          "onError": "stop"
+        },
+        {
+          "id": "notify-done",
+          "title": "完成提示",
+          "type": "toast",
+          "value": "已完成，请在文风库选择要固定的文风。",
+          "payload": {
+            "toastType": "success"
+          }
+        }
+      ]
+    },
+    "owMergeFlow": {
+      "title": "🔀 多蒸馏合并流程",
+      "desc": "把多条风格指南合并蒸馏为新文风并入库。",
+      "category": "style-distiller",
+      "enabled": true,
+      "order": 2,
+      "saveRunLog": true,
+      "confirmBeforeRun": false,
+      "steps": [
+        {
+          "id": "notify-merge-start",
+          "title": "开始提示",
+          "type": "toast",
+          "value": "🔀 开始多蒸馏合并",
+          "payload": {
+            "toastType": "info"
+          }
+        },
+        {
+          "id": "merge-run",
+          "title": "执行合并蒸馏",
+          "type": "aiTool",
+          "toolId": "owMergeStyles",
+          "saveResult": true,
+          "onError": "stop"
+        },
+        {
+          "id": "notify-merge-done",
+          "title": "完成提示",
+          "type": "toast",
+          "value": "合并文风已存入文风库，可选择固定到本书。",
+          "payload": {
+            "toastType": "success"
+          }
+        }
+      ]
+    },
+    "owTestWriteFlow": {
+      "title": "✍️ 文风试写流程",
+      "desc": "用当前生效文风生成 200 字示范。",
+      "category": "style-distiller",
+      "enabled": true,
+      "order": 3,
+      "saveRunLog": true,
+      "confirmBeforeRun": false,
+      "steps": [
+        {
+          "id": "testwrite-run",
+          "title": "运行试写",
+          "type": "aiTool",
+          "toolId": "owTestWrite",
+          "saveResult": true,
+          "onError": "stop"
+        }
+      ]
+    },
+    "owFullBookDistill": {
+      "title": "📚 全书文风蒸馏（单次）",
+      "desc": "把全书正文作为范文蒸馏一次（工作流注入 {{book.fullText}}）。正文很长时建议改用「当前章+分批存档」，或直接贴节选。",
+      "category": "style-distiller",
+      "enabled": true,
+      "order": 4,
+      "saveRunLog": true,
+      "confirmBeforeRun": true,
+      "steps": [
+        {
+          "id": "notify-fullbook",
+          "title": "开始提示",
+          "type": "toast",
+          "value": "📚 开始全书文风蒸馏（材料较大，耗时较长）",
+          "payload": {
+            "toastType": "info"
+          }
+        },
+        {
+          "id": "fullbook-run",
+          "title": "全书材料蒸馏",
+          "type": "aiTool",
+          "toolId": "owDistillSingleShot",
+          "saveResult": true,
+          "onError": "stop",
+          "inputs": {
+            "materialText": "{{book.fullText}}",
+            "scope": "全书正文"
+          },
+          "payload": {
+            "maxTokens": 12000,
+            "timeoutMs": 300000
+          }
+        },
+        {
+          "id": "notify-fullbook-done",
+          "title": "完成提示",
+          "type": "toast",
+          "value": "✅ 全书蒸馏完成，风格指南已入库",
+          "payload": {
+            "toastType": "success"
+          }
+        }
+      ]
+    }
+  },
+  "hostedViews": {
+    "ow-distill-modal": {
+      "title": "文风蒸馏器",
+      "slot": "modal",
+      "order": 0,
+      "components": [
+        {
+          "id": "ow-form",
+          "type": "aiToolForm",
+          "title": "范文素材",
+          "toolId": "owDistillSingleShot",
+          "text": "蒸馏并固定到本书",
+          "payload": {
+            "workflowId": "owSingleShotDistill",
+            "toast": "正在运行风格指南蒸馏"
+          }
+        },
+        {
+          "id": "ow-styles-table",
+          "type": "dataTable",
+          "title": "蒸馏文风库",
+          "tableId": "distilledStyles"
+        },
+        {
+          "id": "ow-testwrite-btn",
+          "type": "button",
+          "title": "试写预览",
+          "text": "✍️ 用当前文风试写 200 字",
+          "action": "runModWorkflow",
+          "payload": {
+            "workflowId": "owTestWriteFlow",
+            "toast": "正在生成试写预览"
+          }
+        },
+        {
+          "id": "ow-testwrite-result",
+          "type": "aiToolResult",
+          "title": "✍️ 最近一次试写",
+          "toolId": "owTestWrite"
+        },
+        {
+          "id": "ow-actions-merge",
+          "type": "button",
+          "title": "合并入口",
+          "text": "🔀 打开多蒸馏合并",
+          "action": "openModModal",
+          "payload": {
+            "viewId": "ow-merge-modal",
+            "toast": "已打开多蒸馏合并"
+          }
+        },
+        {
+          "id": "ow-actions-library",
+          "type": "button",
+          "title": "文风库管理",
+          "text": "📚 文风库 / 存档管理",
+          "action": "openModModal",
+          "payload": {
+            "viewId": "ow-library-modal",
+            "toast": "已打开文风库管理"
+          }
+        },
+        {
+          "id": "ow-fullbook-btn",
+          "type": "button",
+          "title": "全书蒸馏",
+          "text": "📚 全书正文蒸馏（工作流）",
+          "action": "runModWorkflow",
+          "payload": {
+            "workflowId": "owFullBookDistill",
+            "toast": "正在用全书正文蒸馏文风"
+          }
+        }
+      ],
+      "desc": "选择素材，提炼本书文风"
+    },
+    "ow-merge-modal": {
+      "title": "🔀 多蒸馏合并（二次蒸馏）",
+      "slot": "modal",
+      "order": 1,
+      "components": [
+        {
+          "id": "merge-intro",
+          "type": "text",
+          "title": "合并说明",
+          "text": "粘贴多条风格指南，合并后在文风库点「固定到本书」。原文风保留。"
+        },
+        {
+          "id": "merge-form",
+          "type": "aiToolForm",
+          "title": "① 合并蒸馏",
+          "toolId": "owMergeStyles",
+          "text": "🔀 开始合并蒸馏"
+        },
+        {
+          "id": "merge-divider-1",
+          "type": "divider"
+        },
+        {
+          "id": "merge-styles-table",
+          "type": "dataTable",
+          "title": "蒸馏文风库",
+          "tableId": "distilledStyles"
+        },
+        {
+          "id": "merge-divider-2",
+          "type": "divider"
+        },
+        {
+          "id": "merge-last-result",
+          "type": "aiToolResult",
+          "title": "最近一次合并返回",
+          "toolId": "owMergeStyles"
+        },
+        {
+          "id": "merge-divider-3",
+          "type": "divider"
+        },
+        {
+          "id": "merge-back",
+          "type": "button",
+          "title": "返回",
+          "text": "↩️ 返回蒸馏工作台",
+          "action": "openModModal",
+          "payload": {
+            "viewId": "ow-distill-modal",
+            "toast": "已返回工作台"
+          }
+        }
+      ]
+    },
+    "ow-library-modal": {
+      "title": "📚 文风库 · 管理与存档",
+      "slot": "modal",
+      "order": 2,
+      "components": [
+        {
+          "id": "library-tip",
+          "type": "text",
+          "title": "生效与迁移规则",
+          "text": "固定后会把规则和禁忌复制到文风设置。修改下方资料后可重新固定。删除记录不会删除本书副本。"
+        },
+        {
+          "id": "library-styles-table",
+          "type": "dataTable",
+          "title": "蒸馏文风库",
+          "tableId": "distilledStyles"
+        },
+        {
+          "id": "library-divider-1",
+          "type": "divider"
+        },
+        {
+          "id": "library-archive-table",
+          "type": "dataTable",
+          "title": "🗄️ 蒸馏存档（手动 · 不注入）",
+          "tableId": "distillArchive"
+        },
+        {
+          "id": "library-divider-2",
+          "type": "divider"
+        },
+        {
+          "id": "library-back",
+          "type": "button",
+          "title": "返回",
+          "text": "↩️ 返回蒸馏工作台",
+          "action": "openModModal",
+          "payload": {
+            "viewId": "ow-distill-modal",
+            "toast": "已返回工作台"
+          }
+        }
+      ]
+    }
+  },
+  "assets": {
+    "writingStyles": [
+      {
+        "id": "ow-distill-example-coldnarration",
+        "name": "示例·冷叙事白描风（蒸馏产物模板）",
+        "prompt": "叙事冷静克制，多用白描少用形容词；段落短促，两句一段。对话简短干脆，不加「说道」类冗余引导。感官描写只保留视觉与听觉，每段至多一个意象。禁止排比堆叠与情绪直陈，情绪一律通过动作与物件传递。",
+        "desc": "示例资产：演示「安装文风资产」如何把预设文风写入墨韵「文风设置」。可在设置页删除。"
+      },
+      {
+        "id": "ow-distill-example-densefiction",
+        "name": "示例·高密度群像风（蒸馏产物模板）",
+        "prompt": "信息密度高，段落饱满；每段推进至少一个剧情事实。群像切换用视角锚点句开头（人名+动作）。对白穿插叙述，禁止连续三句纯对话。善用具体名词与数量词制造实感。",
+        "desc": "示例资产：第二个可安装预设，用于验证 dedup（重复安装不重复添加）。"
+      }
+    ],
+    "presets": [],
+    "promptPipeline": []
+  },
+  "hooks": {},
+  "testCases": [
+    {
+      "name": "提炼",
+      "steps": [
+        "导入文件，勾选喜欢的文字",
+        "蒸馏并固定到本书"
+      ],
+      "expected": "文风库保留独立记录，本书按规则和禁忌续写。"
+    },
+    {
+      "name": "切换",
+      "steps": [
+        "选择其他记录",
+        "刷新后续写",
+        "取消固定"
+      ],
+      "expected": "只使用选中的规则，取消后不再注入。"
+    }
+  ]
+}

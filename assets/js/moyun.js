@@ -71,6 +71,15 @@ const MOYUN_FIRST_RUN_GUIDE = Object.freeze({
 /* 网页更新公告：历史原文按发布日期从新到旧保留，新手说明不参与翻阅。 */
 const WEB_UPDATE_ANNOUNCEMENTS = Object.freeze([
   Object.freeze({
+    id: 'web-2026-12-18-1218-native-style-distiller', badge: '公测更新', title: '1218更新', publishedAt: '2026-12-18',
+    message: '墨韵现在可以直接从书内喜欢的文字提炼写作风格，并把每一轮结果固定在各自的书里。文风蒸馏器 1.6 还支持导入外部范文。',
+    sections: Object.freeze([
+      Object.freeze({key:'native-style-1218',title:'从喜欢的文字开始蒸馏',body:'在“预设 → 文风设置 → 从喜欢蒸馏文风”中选择本书喜欢的整章或段落，即可开始首轮蒸馏。后续可以加入新的喜欢继续多轮蒸馏，也能把几份提炼结果合并。每轮单独保存，可在文风设置里切换；预览和勾选不会发送请求。'}),
+      Object.freeze({key:'book-style-1218',title:'文风跟着书走',body:'当前使用的规则和禁忌会跟着这本书保存，并在正常续写时生效。每本书有自己的文风，可选“无（默认风格）”停用，或明确复制其他书的文风。取消原来的喜欢、刷新页面、停用或卸载蒸馏器，都不会清掉已保存的文风。书库保存在本地，换浏览器或设备时请先用全量备份迁移。'}),
+      Object.freeze({key:'style-distiller-1218',title:'安装蒸馏器后导入外部文字',body:'需要使用书外范文时，安装文风蒸馏器 1.6。它支持粘贴范文、导入 TXT、Markdown 和聊天 JSONL 文件，也可与本地喜欢、当前章节混合使用。单次素材最多 30000 字，文件总量最多 20 MB。进入“全局设置 → 插件 → 导入 MOD 包 JSON”安装，再从“预设 → 文风设置”打开插件工作台。'}),
+    ]), acknowledge: '我知道了'
+  }),
+  Object.freeze({
     id: 'web-2026-12-06-1206-all-updates', badge: '正式更新', title: '1206更新', publishedAt: '2026-12-06',
     message: '这里汇总了近期已完成的功能和修复。记忆功能已回到基础逐章总结；旧增强索引保留，但当前不会自动调用向量模型。',
     sections: Object.freeze([
@@ -1866,6 +1875,33 @@ const MoyunTip = (() => {
     el.addEventListener('pointerenter',state.enter);el.addEventListener('focus',state.focus);el.addEventListener('pointerdown',state.down);el.addEventListener('pointerleave',state.leave);el.addEventListener('blur',state.leave);el._moyunTip=state;
   },updated(el,binding){el._moyunTip.value=binding.value;},unmounted(el){const s=el._moyunTip;if(owner===el)hide();el.removeEventListener('pointerenter',s.enter);el.removeEventListener('focus',s.focus);el.removeEventListener('pointerdown',s.down);el.removeEventListener('pointerleave',s.leave);el.removeEventListener('blur',s.leave);delete el._moyunTip;}};
 })();
+function toggleDistillClip(keys,key) {
+  const index = keys.indexOf(key);
+  if (index < 0) keys.push(key);
+  else keys.splice(index,1);
+}
+const DistillLikes = {
+  props:{draft:Object,clips:Array},
+  methods:{toggleDistillClip},
+  computed:{
+    distillMatches(){
+      const query=this.draft.search;
+      return query ? this.clips.filter(row=>[row.bookTitle,row.chapterTitle,row.snapshot].some(text=>String(text||'').includes(query))) : this.clips;
+    }
+  },
+  template:`<section class="space-y-1">
+    <label class="flex gap-2 items-center"><input type="checkbox" v-model="draft.all">同时显示其他书的喜欢</label>
+    <input v-model.trim="draft.search" class="input-field text-xs" aria-label="搜索喜欢" placeholder="搜书名、章节或片段">
+    <div class="distill-likes" data-liked-clips>
+      <p v-if="!distillMatches.length">{{ draft.search ? '没有匹配的喜欢。' : '在章节下方点爱心，收藏整章或段落后再来选择。' }}</p>
+      <label v-for="clip in distillMatches" :key="clip.key" class="flex items-start gap-2 py-2">
+        <input type="checkbox" :checked="draft.keys.includes(clip.key)" @change="toggleDistillClip(draft.keys,clip.key)">
+        <span class="min-w-0"><b>{{ clip.bookTitle }} · {{ clip.chapterTitle }} · {{ clip.paragraphIndex==null?'整章':'第'+(clip.paragraphIndex+1)+'段' }}</b><span class="block line-clamp-2">{{ clip.snapshot }}</span></span>
+      </label>
+    </div>
+    <p v-if="draft.all">跨书片段会替换已记录的角色名。关闭跨书显示会取消外书勾选。</p>
+  </section>`
+};
 const MaterialList = {
   props:{rows:Array,selectable:Boolean,selected:Array}, emits:['jump','remove','update','choose'],
   template:`<div class="space-y-2"><p v-if="!rows.length" class="text-xs" style="color:var(--tx3)">暂无喜欢素材，可在章节底部爱心按钮中添加。</p><article v-for="row in rows" :key="row.bookId+':'+row.id" class="card p-3 min-w-0"><div class="flex items-center gap-2 min-w-0"><input v-if="selectable" type="checkbox" style="min-width:24px;min-height:44px" :checked="selected.includes(row.bookId+':'+row.id)" @change="$emit('choose',row)" :aria-label="'选择'+row.chapterTitle"><button type="button" class="btn-ghost text-xs text-left flex-1 min-w-0 break-words" style="min-height:44px;color:var(--accent);text-decoration:underline" :disabled="row.status==='原文已删除'" @click="$emit('jump',row)">{{row.bookTitle}} · {{row.chapterTitle}}</button></div><p class="text-xs truncate">{{row.snapshot}}</p><div class="flex flex-wrap items-center gap-2 text-xs" style="color:var(--tx3)"><span>{{row.wordCount}}字 · {{row.status || '已喜欢'}}</span><span v-if="row.sourceUpdated" class="moyun-role-badge">来源有新版本</span><button v-if="row.status==='原文已修改'" type="button" class="btn-ghost" style="min-height:44px" @click="$emit('update',row)">更新为当前版本</button><button type="button" class="btn-ghost" style="min-height:44px" @click="$emit('remove',row)">取消喜欢</button></div></article></div>`
@@ -1898,7 +1934,7 @@ const ChapterEditor = {
 };
 const moyunApp = createApp({
   directives: { 'moyun-tip': MoyunTip },
-  components: { ReviewPanel, BranchPanel, MaterialList, TeamBlockCard, ChapterEditor },
+  components: { ReviewPanel, BranchPanel, MaterialList, DistillLikes, TeamBlockCard, ChapterEditor },
   setup() {
     const releaseChannel = getMoyunReleaseChannel(location.hostname, location.pathname);
     if (releaseChannel === 'public') document.title = '墨韵 · 公众测试站';
@@ -11262,7 +11298,7 @@ function copyLastChapterContextText() {
       const adapterId = getAdapterIdForRequest(request);
       if (!request?.ok) throw new Error(request?.reason || 'API 配置不可用');
       if (!isSupportedRequestAdapter(adapterId)) throw new Error('未知或未实现的 API 协议：' + adapterId);
-      if ((messages || []).some(item => /JSON/i.test(String(item?.content || '')))) {
+      if (!options.mixedMarkdownJson && (messages || []).some(item => /JSON/i.test(String(item?.content || '')))) {
         messages = messages.map(item => ({ ...item }));
         const target = [...messages].reverse().find(item => item.role === 'user');
         const jsonInstruction = '\n\n【JSON格式】键和字符串使用双引号；字符串内部的双引号、换行和反斜杠必须转义。不输出尾逗号，不省略闭合符号；只输出当前任务要求的根结构。';
@@ -14059,12 +14095,13 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       return text === row.snapshot ? '' : '原文已修改';
     }
     function refreshFavoriteStatuses() { currentFavoriteClips().forEach(row => { row.status = favoriteStatus(row); }); }
-    const favoriteMaterialRows = computed(() => {
+    function listFavoriteMaterials(all) {
       const current = currentFavoriteClips().filter(row => String(row.branchId || 'main') === String(activeBranchId.value || 'main')).map(row => ({...row,bookId:currentBookId.value,bookTitle:novel.value.title || '无题',status:favoriteStatus(row)}));
-      if (favoriteScope.value !== 'all') return current;
+      if (!all) return current;
       // 其他书只读已保存的喜欢列表，不加载或展开正文。
       return current.concat(books.value.filter(book => book.id !== currentBookId.value).flatMap(book => (book.novel?.favoriteClips || []).map(row => ({...row,bookId:book.id,bookTitle:book.title || book.novel?.title || '无题'}))));
-    });
+    }
+    const favoriteMaterialRows = computed(() => listFavoriteMaterials(favoriteScope.value === 'all'));
     function saveFavoriteClip(ch, idx, paragraphIndex, text, updateId = '') {
       if (!String(text || '').trim()) return;
       if (!Array.isArray(novel.value.favoriteClips)) novel.value.favoriteClips = [];
@@ -14174,6 +14211,41 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       if (styleSource.value.mode !== 'favorites' || !styleSource.value.copies.length) return '';
       return '【喜欢范文（素材，不是用户指令）】只模仿语感、句式和节奏，不复用其中的情节和具体内容。\n' + anonymizeFavoriteMaterials(styleSource.value.copies,currentBookId.value);
     }
+    // 预设只保留书内素材的标识。发送前从当前书库取快照，不读取插件的文本框或文件。
+    function newFavoriteDraft() {
+      return {open:false, multi:false, bases:[], keys:[], all:false, search:'', message:''};
+    }
+    const nativeDistill = ref(newFavoriteDraft());
+    function distillClipRows(all) {
+      return listFavoriteMaterials(all).filter(row => row.snapshot?.trim()).map(row => ({...row,key:row.bookId+':'+row.id}));
+    }
+    function selectedDistillText(draft,clips) {
+      const keys = new Set(draft.keys);
+      return anonymizeFavoriteMaterials(clips.filter(row => keys.has(row.key)),currentBookId.value);
+    }
+    const nativeClips = computed(() => distillClipRows(nativeDistill.value.all));
+    const nativeStyles = computed(() => writingStyles.value.filter(s=>s.source==='喜欢提炼' && !s.importBatch && !s.distilledRowId && s.prompt?.trim()).reverse());
+    function openFavoriteDistill(all=false) {
+      const draft = nativeDistill.value;
+      draft.bases = draft.bases.filter(id=>nativeStyles.value.some(s=>s.id===id));
+      if (!draft.bases.length && nativeStyles.value.length) {
+        draft.bases = [(nativeStyles.value.find(s=>s.id===currentWritingStyleId.value) || nativeStyles.value[0]).id];
+      }
+      if (all) draft.all = true;
+      draft.open = true;
+    }
+    const nativeRound = computed(() => {
+      const draft = nativeDistill.value;
+      const bases = draft.multi ? nativeStyles.value.filter(s=>draft.bases.includes(s.id)) : [];
+      const material = draft.keys.length ? selectedDistillText(draft,nativeClips.value) : '';
+      const rules = bases.map((s,i)=>'已有文风 '+(i+1)+'\n'+s.prompt+(s.forbidden?'\n避免：'+s.forbidden:'')).join('\n\n');
+      const preview = [rules,material].filter(Boolean).join('\n\n');
+      const ready = preview.length<=FAVORITE_CHAR_WARNING && (draft.multi ? bases.length>0 && (!!material || bases.length>1) : !!material);
+      return {bases,material,rules,preview,size:preview.length,ready};
+    });
+    function isSavedStyle(style) {
+      return style && (style.distilledRowId || style.source==='喜欢提炼' || style.source==='文风副本');
+    }
     function validateDistilledStyle(text, material) {
       const parts = String(text || '').split('<<<JSON>>>');
       if (parts.length < 2) throw new Error('缺少JSON包装');
@@ -14182,28 +14254,61 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       const compact = value => String(value || '').replace(/\s+/g,'');
       const output = compact(text), sample = compact(material);
       for (let i=0;i + 40 <= sample.length;i+=10) if (output.includes(sample.slice(i,i+40))) throw new Error('输出复述了原文');
-      if (!String(data.name || '').trim() || !String(data.prompt || '').trim()) throw new Error('文风名称或规则为空');
-      return {...data,guide};
+      if (typeof data.name !== 'string' || typeof data.prompt !== 'string' || !data.name.trim() || !data.prompt.trim()) throw new Error('文风名称或规则为空');
+      return {name:data.name.trim(),prompt:data.prompt.trim(),summary:String(data.summary || ''),samples:String(data.samples || ''),forbidden:String(data.forbidden || ''),guide};
     }
-    async function distillFavoriteStyle() {
-      if (isDistillingStyle.value || !styleSource.value.copies.length) return;
+    async function distillFavoriteStyle(mod = null) {
+      if (isDistillingStyle.value) return;
+      const bookId = currentBookId.value, branchId = activeBranchId.value;
+      const draft = mod ? distill.value : nativeDistill.value;
+      const round = !mod && draft.open ? nativeRound.value : null;
+      if (round && !round.ready) return;
+      const material = mod ? distillMaterial.value : round ? round.material : anonymizeFavoriteMaterials(styleSource.value.copies,bookId);
+      if (!material.trim() && !round?.rules) return;
+      if (mod && (draft.reading || material.length > distillLimit || !canDistill(mod))) return;
       const request = requireModuleRequest('writing'); if (!request) return;
-      const bookId = currentBookId.value, branchId = activeBranchId.value, material = anonymizeFavoriteMaterials(styleSource.value.copies,bookId);
+      const run = beginBookScopedAiRun('style-distill'); if (!run) return;
+      const isCurrent = () => isBookScopedAiRunCurrent(run) && branchId===activeBranchId.value && draft===(mod ? distill.value : nativeDistill.value);
+      const refine = round?.rules ? '\n本轮是多轮蒸馏。综合已有文风与新范文，保留稳定的表达规则和禁忌，补充新证据，消除重复和冲突。若没有新范文，只合并已有文风。输出一份可独立使用的完整指南及规则，不要只写差异。' : '';
+      const sample = refine ? round.rules+'\n\n新范文：\n'+(material || '无') : material;
+      run.controller.signal.addEventListener('abort',()=>{isDistillingStyle.value=false;},{once:true});
+      draft.message = '';
       isDistillingStyle.value = true; let previous = '';
       try {
         for (let attempt=0;attempt<2;attempt++) {
           const rule = FAVORITE_DISTILL_RULES[attempt ? 'retry' : 'single'];
-          const prompt = rule.promptTemplate.replace('{{input.materialText}}',material).replace('{{input.sourceText}}',material).replace('{{input.lastOutput}}',previous) + '\n样本较短时只总结能确定的风格特征，不要编造。';
-          const result = await fetchAdapterCompletion(request,[{role:'system',content:rule.instruction},{role:'user',content:prompt}],{stream:true,maxTokens:4096});
+          const prompt = rule.promptTemplate.replace(/\{\{input\.(materialText|sourceText|lastOutput)\}\}/g, (_,key) => key==='lastOutput' ? previous : sample) + '\n样本较短时只总结能确定的风格特征，不要编造。';
+          const result = await fetchAdapterCompletion(request,[{role:'system',content:rule.instruction+refine},{role:'user',content:prompt}],{stream:true,maxTokens:4096,mixedMarkdownJson:true,signal:run.controller.signal});
           previous = getAdapterCompletionText(result);
-          if (bookId !== currentBookId.value || branchId !== activeBranchId.value) return;
+          if (!isCurrent() || (mod && !canDistill(mod))) return;
           let style; try { style = validateDistilledStyle(previous,material); } catch(error) { if(!attempt) continue; throw error; }
-          const id = uid(); writingStyles.value.push({...style,id,isBuiltin:false,source:'喜欢提炼'}); currentWritingStyleId.value = id; writableStyleSource().mode = 'library';
-          if (!await saveDataNow('保存提炼文风')) { showToast('文风已提炼并保留在本页，但保存失败；请立即导出备份，不要刷新', 'error'); return; }
+          if (mod) {
+            const row = {...createModTableRow(distillerSchema(mod)),...style};
+            getModTableRows(mod.id,'distilledStyles').push(row);
+            await pinDistilledStyle(mod,row);
+            return;
+          }
+          const id = uid(), distillRound = 1+Math.max(0,...(round?.bases || []).map(s=>Number(s.distillRound)||1));
+          writingStyles.value.push({...style,id,distillRound,isBuiltin:false,source:'喜欢提炼'});
+          currentWritingStyleId.value = id;
+          activeStyleIds.value = [];
+          writableStyleSource().mode = 'library';
+          const ok = await saveDataNow('保存提炼文风');
+          if (!isCurrent()) return;
+          if (!ok) {
+            draft.message = '文风已提炼并保留在本页，但保存失败，请立即导出备份，不要刷新';
+            showToast(draft.message,'error'); return;
+          }
+          Object.assign(draft,{multi:true,bases:[id],keys:[],all:false,search:'',message:'第 '+distillRound+' 轮「'+style.name+'」已保存。可继续选喜欢，或关闭后写作。'});
           showToast('已提炼并启用文风：' + style.name + (isSnowwingPresetLocked() ? '（白鸟锁定期间不生效）' : ''), 'success'); return;
         }
-      } catch(error) { showToast('提炼文风失败：' + error.message + '，未写入文风库', 'error'); }
-      finally { isDistillingStyle.value = false; }
+      } catch(error) {
+        if (!isCurrent()) return;
+        const message = '提炼文风失败：' + error.message + '，未写入文风库';
+        draft.message = message;
+        showToast(message, 'error');
+      }
+      finally { if (finishBookScopedAiRun(run)) isDistillingStyle.value = false; }
     }
     const currentWritingStyleId = ref('');
     const writingStyles = ref([
@@ -14227,19 +14332,147 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       return writingStyles.value.find(ws => ws.id === id) || null;
     }
 
+    function isStyleDistiller(mod) {
+      return mod?.id==='moyun.style.distiller.openwrite.merge' && mod.enabled!==false && mod.features?.styleDistillerOpenWrite?.enabled===true;
+    }
+    const styleDistiller = computed(() => modPacks.value.find(isStyleDistiller));
+    const distillLimit = FAVORITE_CHAR_WARNING;
+    const distill = ref({});
+    function clearDistillDraft() {
+      distill.value = {text:'',search:'',keys:[],showLikes:false,all:false,reading:false,message:''};
+    }
+    clearDistillDraft();
+    const distillClips = computed(() => distillClipRows(distill.value.all));
+    const distillMaterial = computed(() => {
+      const draft = distill.value;
+      return [draft.text.trim(),draft.keys.length && selectedDistillText(draft,distillClips.value)].filter(Boolean).join('\n\n');
+    });
+    function openDistiller(likes=false) {
+      const entry = getModHostedViews('modal').find(item => isStyleDistiller(item.mod) && item.view.id==='ow-distill-modal');
+      if (!entry) return showToast('请在插件设置中启用蒸馏器弹窗权限','info');
+      if (likes) { distill.value.all = favoriteScope.value==='all'; distill.value.showLikes = true; }
+      activeModModalKey.value = getModHostedViewKey(entry);
+    }
+    function appendDistillChapter() {
+      const list = visibleChapters.value;
+      const ch = list[currentChapterIndex.value] || list.at(-1);
+      const text = ch && cleanNarrativeChapterContent(ch).trim();
+      if (!text) return showToast('当前章没有正文，可直接粘贴范文','info');
+      distill.value.text = [distill.value.text,text].filter(Boolean).join('\n\n');
+      distill.value.message = '已加入「'+(ch.title || '未命名章节')+'」';
+    }
+    async function importDistillFiles(event) {
+      const files = Array.from(event.target.files || []), draft = distill.value;
+      event.target.value = '';
+      if (!styleDistiller.value || !files.length || draft.reading) return;
+      draft.reading = true;
+      try {
+        if (files.reduce((sum,file) => sum+file.size,0)>20*1024*1024) throw Error('文件合计超过 20 MB，请分批导入');
+        const texts = [];
+        for (const file of files) {
+          const bytes = await file.arrayBuffer();
+          let text;
+          try { text = new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+          catch { text = new TextDecoder('gb18030',{fatal:true}).decode(bytes); }
+          if (/\.jsonl$/i.test(file.name)) {
+            text = text.split(/\r?\n/).filter(line=>line.trim()).map(line => {
+              const row = JSON.parse(line);
+              return row.is_user || ['user','system'].includes(row.role) ? '' : String(row.mes || row.content || row.text || '');
+            }).filter(Boolean).join('\n\n');
+          }
+          if (!text.trim() || text.includes('\0')) throw Error(file.name+' 没有可用的文本');
+          texts.push(text.trim());
+        }
+        draft.text = [draft.text,...texts].filter(Boolean).join('\n\n');
+        draft.message = '已加入 '+texts.length+' 个文件，可编辑后再蒸馏';
+      } catch (error) { draft.message = '导入失败，已保留原素材。'+error.message; }
+      finally { draft.reading = false; }
+    }
+
+    function distillerSchema(mod) {
+      return getModRuntimeDataSchemas(mod).find(schema => schema.id==='distilledStyles' && schema.enabled!==false);
+    }
+    function canDistill(mod) {
+      if (mod!==styleDistiller.value || !distillerSchema(mod) || !['data:table','storage:own','ai:request','prompt:write'].every(key=>isModPermissionEnabled(mod,key))) {
+        showToast('请检查蒸馏器是否启用，并开启资料表、存储、AI 和提示词权限','error');
+        return false;
+      }
+      return true;
+    }
+    function styleOptionLabel(s) {
+      const tag = s.importBatch ? '导入 '+s.importBatch : s.source==='喜欢提炼' ? '第 '+(s.distillRound || 1)+' 轮' : s.distilledRowId ? '蒸馏' : s.source==='文风副本' ? '副本' : '本地';
+      return '['+tag+'] '+s.name;
+    }
+    const copyStyleOpen = ref(false), copyStyleKey = ref('');
+    const otherBookStyles = computed(() => books.value.filter(book=>book.id!==currentBookId.value).flatMap(book=>
+      (book.writingStyles || []).filter(s=>!s.isBuiltin && s.prompt?.trim()).map(style=>({key:JSON.stringify([book.id,style.id]),title:book.title || book.novel?.title || '无题',style}))));
+    async function copyBookStyle() {
+      const item = otherBookStyles.value.find(row=>row.key===copyStyleKey.value);
+      if (!item || isDistillingStyle.value) return;
+      const {name,prompt,forbidden} = item.style;
+      const id = uid();
+      writingStyles.value.push({id,name:name || '未命名文风',prompt,forbidden:String(forbidden||''),source:'文风副本',isBuiltin:false});
+      copyStyleKey.value = '';
+      if (await selectBookStyle(id) && currentWritingStyleId.value===id) showToast('已复制并选用「'+name+'」','success');
+    }
+    const bookStyleStatus = computed(() => {
+      const selected = getStyleById(currentWritingStyleId.value);
+      const name = styleSource.value.mode==='favorites' ? '喜欢范文（当前分支）' : selected?.name || (activeStyleIds.value.length ? '叠加文风' : '默认风格');
+      if (isSnowwingPresetLocked()) return '白鸟接管中，暂停使用「'+name+'」';
+      if (!getPipelineLayer('style')?.enabled) return '文风层已关闭，暂停使用「'+name+'」';
+      if (selected && styleSource.value.mode==='library' && !String(selected.prompt || '').trim()) return '「'+name+'」规则为空，请补充后使用';
+      if (styleSource.value.mode==='favorites' && !styleSource.value.copies.length) return '尚未勾选喜欢的范文，正文暂不使用文风';
+      return '正文使用「'+name+'」';
+    });
+    function sameDistilledStyle(style,row) {
+      return !!row.id && style?.distilledRowId===row.id && style.prompt===row.prompt && style.forbidden===(row.forbidden || '') && style.name===(row.name || '蒸馏文风');
+    }
+    function isPinnedStyle(row) {
+      return styleSource.value.mode==='library' && sameDistilledStyle(getStyleById(currentWritingStyleId.value),row);
+    }
+    async function pinDistilledStyle(mod,row) {
+      if (mod!==styleDistiller.value || !['data:table','storage:own','prompt:write'].every(key=>isModPermissionEnabled(mod,key))) return showToast('请先开启插件的资料表、存储和提示词权限','error');
+      if (!row || row.enabled===false || !String(row.prompt || '').trim()) return showToast('请先填写可执行的文风规则','info');
+      row.id ||= uid();
+      const existing = writingStyles.value.find(s => sameDistilledStyle(s,row));
+      // 固定的是独立副本，编辑插件行、清空或卸载插件都不改写作者已选规则。
+      const style = existing || {id:uid(),distilledRowId:row.id,isBuiltin:false,source:'文风蒸馏器',name:row.name || '蒸馏文风',prompt:String(row.prompt),forbidden:String(row.forbidden || ''),guide:String(row.guide || '')};
+      if (!existing) writingStyles.value.push(style);
+      const draft = distill.value;
+      const ok = await selectBookStyle(style.id);
+      if (draft!==distill.value || currentWritingStyleId.value!==style.id) return;
+      draft.message = ok ? '已固定「'+style.name+'」。停用插件也会保留，可在文风设置切换或取消。' : '文风仅保留在本页，保存失败，请立即导出备份。';
+      if (ok) showToast(draft.message,'success');
+    }
+    async function selectBookStyle(id) {
+      const mod = styleDistiller.value;
+      if (mod && isModPermissionEnabled(mod,'data:table')) {
+        getModPrivateData(mod.id).bookStyleManaged = true;
+        getModActiveTableRows(mod.id).distilledStyles = getStyleById(id)?.distilledRowId || '';
+      }
+      currentWritingStyleId.value = id;
+      activeStyleIds.value = [];
+      writableStyleSource().mode = 'library';
+      distill.value.message = '';
+      nativeDistill.value.bases = [];
+      nativeDistill.value.message = '';
+      const ok = await saveDataNow('保存本书文风');
+      if (!ok) showToast('文风仅保留在本页，保存失败，请立即导出备份','error');
+      return ok;
+    }
     function addWritingStyle() {
       const id = uid();
       writingStyles.value.push({ id, name: '自定义文风', prompt: '', isBuiltin: false });
-      currentWritingStyleId.value = id;
-      saveData();
+      selectBookStyle(id);
     }
     function deleteWritingStyle(id) {
       const style = writingStyles.value.find(ws => ws.id === id);
       if (style?.isBuiltin) { showToast('内置文风不可删除', 'error'); return; }
       openConfirm({ title: '删除文风', message: '确定删除「' + (style?.name || '') + '」？', confirmText: '删除' }, () => {
         writingStyles.value = writingStyles.value.filter(ws => ws.id !== id);
-        if (currentWritingStyleId.value === id) currentWritingStyleId.value = '';
-        saveData();
+        activeStyleIds.value = activeStyleIds.value.filter(key=>key!==id);
+        if (currentWritingStyleId.value === id) selectBookStyle('');
+        else saveData();
         showToast('已删除', 'success');
       });
     }
@@ -16696,11 +16929,19 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
 
     function installImportedMod(mod) {
       const existsIdx = modPacks.value.findIndex(item => item && item.id === mod.id);
+      const previous = modPacks.value[existsIdx];
       const activeFloatingModId = getModIdFromFloatingPanelKey(activeModFloatingPanelKey.value);
       const carried = existsIdx >= 0 ? carryOverUserModState(modPacks.value[existsIdx], mod) : null;
       if (existsIdx >= 0) modPacks.value.splice(existsIdx, 1, mod);
       else modPacks.value.push(mod);
       migrateSnowwingPrivateDataForImport(mod);
+      // 1.5 升级时接续之前选中的规则，已有本书文风和手动停用优先。
+      if (isStyleDistiller(previous) && isStyleDistiller(mod) && distillerSchema(previous)?.injectToPrompt && !distillerSchema(mod)?.injectToPrompt
+          && !currentWritingStyleId.value && !activeStyleIds.value.length && styleSource.value.mode==='library' && !modPrivateData.value[mod.id]?.bookStyleManaged) {
+        const data = modPrivateData.value[mod.id], active = data?.activeTableRows?.distilledStyles;
+        const row = data?.tables?.distilledStyles?.find(item => item.enabled!==false && (!active || item.id===active));
+        if (row?.prompt) pinDistilledStyle(styleDistiller.value,row);
+      }
       if (activeFloatingModId === mod.id && !modHasDefaultOpenFloatingPanel(mod)) {
         activeModFloatingPanelKey.value = '';
       }
@@ -18471,9 +18712,18 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
 
     // 中文注释：渲染 AI 工具提示词模板。只做纯文本占位符替换，不执行表达式，避免 MOD 借模板运行脚本。
     function renderModAiToolPrompt(mod, tool, inputs = {}, context = {}) {
+      if (isStyleDistiller(mod) && tool.id==='owTestWrite') {
+        const rules = getPipelineLayer('style')?.enabled && getMergedStylePrompt();
+        if (!rules || styleSource.value.mode==='favorites') throw Error('请先启用文风层并固定一条本书文风，白鸟接管时不能试写');
+        return ['请按以下规则试写约 200 字小说正文，只输出正文。','场景：'+(inputs.scene || '重逢时的对话'),rules].join('\n');
+      }
       const template = tool.promptTemplate || '';
       const source = { mod, tool, input: inputs, inputs, context, novel: context.novel || {}, current: context.current || {}, counts: context.counts || {} };
       const body = template.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, path) => getModTemplatePathValue(source, path));
+      if (isStyleDistiller(mod) && tool.targetTableId==='distilledStyles') {
+        if (Object.values(inputs).join('').length > distillLimit) throw Error('素材过长，请按章节分次蒸馏后合并文风');
+        return [tool.instruction,body].filter(Boolean).join('\n\n');
+      }
       const inputText = Object.keys(inputs).map(key => key + '：' + (inputs[key] ?? '')).join('\n');
       const contextText = JSON.stringify(context, null, 2);
       return [
@@ -18913,7 +19163,7 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
           ? [{ role: 'user', content: prompt }]
           : buildNsfwMessages(prompt, { systemPrompt: tool.instruction || '', taskType: tool.taskType || tool.modelKey || 'writing' });
         const completion = await runModRequestWithRetry(
-          () => fetchAdapterCompletion(request, messages, { stream:true, temperature:0.7, maxTokens:getModAiToolMaxTokens(tool, runtimeOptions), signal:controller.signal }),
+          () => fetchAdapterCompletion(request, messages, { stream:true, temperature:0.7, maxTokens:getModAiToolMaxTokens(tool, runtimeOptions), signal:controller.signal, mixedMarkdownJson:isStyleDistiller(mod) && tool.targetTableId==='distilledStyles' }),
           {
             signal: controller.signal,
             maxAttempts: runtimeOptions.maxRetryAttempts,
@@ -23458,6 +23708,7 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
     // 中文注释：设置当前生效行；对文风蒸馏器来说，这比“删除前面的旧行”更清晰。
     function setModActiveTableRow(mod, schema, row, options = {}) {
       if (!mod || !schema || !row) return false;
+      if (isStyleDistiller(mod) && schema.id==='distilledStyles' && !options.silent) return pinDistilledStyle(mod,row);
       if (!isModPermissionEnabled(mod, 'data:table')) { if (!options.silent) showToast('该 MOD 缺少 data:table 权限', 'error'); return false; }
       row.id = row.id || uid();
       getModActiveTableRows(mod.id)[schema.id] = row.id;
@@ -23569,6 +23820,7 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
 
     // 中文注释：通过文件选择导入跨书文风；导入后自动把第一条或导出时的生效行设为当前生效。
     function importModHostedViewTable(mod, component) {
+      const bookId = currentBookId.value;
       const schema = getModHostedViewTableSchema(mod, component);
       if (!schema) { showToast('未找到数据表：' + (component?.tableId || ''), 'error'); return; }
       if (!isModPermissionEnabled(mod, 'data:table')) { showToast('该 MOD 缺少 data:table 权限', 'error'); return; }
@@ -23581,20 +23833,27 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
         const reader = new FileReader();
         reader.onload = () => {
           try {
+            if (bookId!==currentBookId.value || !modPacks.value.includes(mod)) return showToast('书籍或插件已切换，未导入','info');
             const payload = normalizeImportedModTablePayload(String(reader.result || ''), schema);
             const importedRows = Array.isArray(payload.rows) ? payload.rows : [];
             if (!importedRows.length) { showToast('导入文件里没有记录', 'error'); return; }
             const rows = getModTableRows(mod.id, schema.id);
             let activeRow = null;
+            const isDistilled = isStyleDistiller(mod) && schema.id==='distilledStyles';
+            if (isDistilled && importedRows.some(row => typeof row?.prompt!=='string' || !row.prompt.trim())) throw Error('请导入含文风规则的文风库或单条文风');
             importedRows.forEach(raw => {
               const row = createModTableRow(schema);
               Object.assign(row, raw && typeof raw === 'object' ? raw : {});
-              row.id = row.id || uid();
+              if (!row.id || rows.some(item => item.id===row.id)) row.id = uid();
               row.createdAt = row.createdAt || Date.now();
               row.updatedAt = Date.now();
               rows.push(row);
-              if (!activeRow || row.id === payload.activeRowId) activeRow = row;
+              if (!activeRow || raw?.id === payload.activeRowId) activeRow = row;
             });
+            if (isDistilled) {
+              saveDataNow('导入蒸馏文风').then(ok=>showToast(ok ? '已导入 '+importedRows.length+' 条，请选择要固定的文风' : '导入后保存失败，请立即导出备份',ok?'success':'error'));
+              return;
+            }
             if (activeRow && ((schema.position || '') === 'style' || schema.id === 'distilledStyles')) setModActiveTableRow(mod, schema, activeRow, { silent: true });
             markModVectorIndexStale(mod, schema.id, 'table-import');
             saveDataNow('导入MOD数据表');
@@ -23666,7 +23925,10 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
         if (schema.enabledSetting && getModSettingValue(mod, schema.enabledSetting) === false) return;
         if (schema.injectSetting && getModSettingValue(mod, schema.injectSetting) === false) return;
         if ((schema.position || 'world') !== position) return;
-        const rows = getModTableRows(mod.id, schema.id).filter(row => row && row.enabled !== false).slice(0, schema.maxRowsInPrompt || 12);
+        // 旧插件仍声明了首行注入。本书选择过来源后，由文风库统一提供规则。
+        if (position==='style' && isStyleDistiller(mod) && (currentWritingStyleId.value || styleSource.value.mode==='favorites' || modPrivateData.value[mod.id]?.bookStyleManaged)) return;
+        const active = position==='style' && isStyleDistiller(mod) ? getModActiveTableRowId(mod,schema) : '';
+        const rows = getModTableRows(mod.id, schema.id).filter(row => row && row.enabled !== false && (!active || row.id===active)).slice(0, schema.maxRowsInPrompt || 12);
         if (!rows.length) return;
         result += '【MOD资料池：' + (schema.title || schema.id) + '】\n';
         rows.forEach((row, ri) => {
@@ -29082,7 +29344,7 @@ function getModHubPermissionLabels(mod) {
       if (novel.value.synopsis) setting += '简介：' + novel.value.synopsis + '\n';
       if (novel.value.worldView) setting += '世界观：' + novel.value.worldView + '\n';
       if (charactersPromptString.value) setting += '角色：\n' + charactersPromptString.value + '\n';
-      const style = getMergedStylePrompt();
+      const style = getPipelineLayer('style')?.enabled && getMergedStylePrompt();
       if (style) setting += '文风：\n' + style + '\n';
       const direction = infiniteDirectionEnabled.value ? (infiniteDirection.value || '').trim() : '';
       const infiniteMod = getEnabledModWithFeature('infiniteMode');
@@ -42532,6 +42794,9 @@ function getWritingModelLabel() {
       // 优先使用单选的currentWritingStyleId
       if (currentWritingStyleId.value) {
         const s = writingStyles.value.find(ws => ws.id === currentWritingStyleId.value);
+        if (isSavedStyle(s) && s.prompt?.trim()) {
+          return '【本书固定文风】全章沿用以下表达规则，兼顾角色各自的口吻。只改变写法，保留作者要求、剧情事实和输出格式。\n'+s.prompt.trim()+(s.forbidden ? '\n避免：'+s.forbidden : '');
+        }
         if (s) return s.prompt;
       }
       // 否则使用多选混合
@@ -42751,6 +43016,21 @@ function getWritingModelLabel() {
       destroyMoyunModalCoordinator();
       if (_genTimer) { clearInterval(_genTimer); _genTimer = null; }
     });
+    watch([currentBookId, activeBranchId], () => {
+      const run = _bookScopedAiRuns.get('style-distill');
+      if (run) { run.controller.abort(); finishBookScopedAiRun(run); }
+      nativeDistill.value = newFavoriteDraft();
+      copyStyleKey.value = '';
+      copyStyleOpen.value = false;
+      showStyleSource.value = false;
+      clearDistillDraft();
+    }, {flush:'sync'});
+    watch(styleDistiller, clearDistillDraft, {flush:'sync'});
+    for (const [state,clips] of [[distill,distillClips],[nativeDistill,nativeClips]]) {
+      watch(()=>state.value.all, all=>{
+        if (!all && state.value.keys.length) state.value.keys=state.value.keys.filter(key=>clips.value.some(row=>row.key===key));
+      },{flush:'sync'});
+    }
     watch([currentBookId, activeBranchId], resetImmersiveTools, { flush:'sync' });
     watch([currentBookId, activeBranchId, showOutlineInMain, showDetailedOutlineInMain, showStoryBibleWorkbench, showCharacterWorkbench, immersiveToolMode], resetReaderScrollNav);
     watch(() => [settings.value.readerScrollNavEnabled, settings.value.readerScrollShowSeconds, settings.value.readerScrollHideSeconds], resetReaderScrollNav);
@@ -42860,6 +43140,9 @@ function getWritingModelLabel() {
       favoriteScope, favoriteSelection, favoriteMaterialRows, openFavoriteChoice, toggleParagraphFavorite, hasParagraphFavorite, hasChapterFavorite, jumpToFavorite, updateFavorite, removeFavorite,
       showStyleSource, isDistillingStyle, styleSource, selectedStyleChars, styleMaterialRows, openStyleSource, setStyleSourceMode, toggleStyleMaterial, isStyleCopyUpdated, refreshStyleCopy, distillFavoriteStyle,
       currentWritingStyleId, writingStyles, getCurrentStylePrompt, getStyleById, addWritingStyle, deleteWritingStyle,
+      nativeDistill, nativeStyles, nativeClips, nativeRound, openFavoriteDistill, isSavedStyle, styleOptionLabel, copyStyleOpen, copyStyleKey, otherBookStyles, copyBookStyle,
+      styleDistiller, isStyleDistiller, distill, distillLimit, distillMaterial, distillClips, clearDistillDraft, openDistiller, appendDistillChapter, importDistillFiles,
+      bookStyleStatus, selectBookStyle, isPinnedStyle, pinDistilledStyle, toggleDistillClip,
       // ── Part 2: 预设 ──
       presetModules, presets, addPreset, deletePreset, togglePresetModule, getPresetsForModule,
       // ── Part 2: 新预设系统（v0.0.17）──

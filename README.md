@@ -16,6 +16,8 @@
 
 公测网页标题与顶部显示公测身份；「全局设置 → 关于」可核对当前站点、打开两站及[提交公测反馈](https://github.com/yydcm-129/Moyun/issues)。两站的书库和接口配置独立，不会自动同步。[公测与反馈说明](docs/PUBLIC_TESTING.md)
 
+**1218 公测**　从「预设 → 文风设置」可直接用喜欢的整章或段落提炼文风。导入书外范文时，请先下载[文风蒸馏器 1.6](https://yydcm-129.github.io/Moyun/mods/文风蒸馏器1.6_喜欢与本书固定版.json)，在「全局设置 → 插件」导入 JSON。[使用说明](docs/V0.0.20_NATIVE_STYLE_REPORT.md) · [公测记录](docs/V0.0.20_STYLE_1218_RELEASE_REPORT.md)
+
 v0.0.20 汇集近期记忆基础模式、辅助设置、生图世界书、角色分类与批量修改、长书保存优化、错误诊断和手机细纲调整。增强检索与自动向量调用已暂停，历史数据保留。当前正式发布候选及公告、检测和上线状态见[1206 发布报告](docs/V0.0.20_STABLE_RELEASE_1206_REPORT.md)；历史轮次结果见[公测回执](docs/V0.0.20_RELEASE_REPORT.md)。
 
 ## 支持 Moyun

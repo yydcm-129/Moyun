@@ -2127,6 +2127,16 @@ img[role="button"]:focus-visible {
 .moyun-help-tip{position:fixed;z-index:200;max-width:min(300px,calc(100vw - 16px));padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg-inset);color:var(--tx3);font-size:12px;line-height:1.5;overflow-wrap:anywhere;pointer-events:none}
 .moyun-favorite-heart{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--tx3);vertical-align:middle;cursor:pointer;flex-shrink:0}
 .moyun-favorite-heart svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7}
+.distill-panel{line-height:1.65;overflow-wrap:anywhere;color:var(--tx2)}
+.distill-panel :is(button,summary,label,.input-field){min-height:44px}
+.distill-panel summary{cursor:pointer;line-height:44px}
+.distill-panel input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}
+.distill-panel input[type=file]{display:none}
+.distill-likes{overflow:auto;max-height:28dvh;background:var(--bg-inset);padding:0.5rem;border-radius:10px}
+.distill-likes label+label{border-top:1px solid var(--bd)}
+.distill-panel button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+.distill-panel fieldset{min-width:0}
+.distill-panel .distill-likes label:has(input:checked){color:var(--accent)}
 .moyun-favorite-heart.is-liked{color:var(--err)}.moyun-favorite-heart.is-liked svg{fill:currentColor}
 .moyun-reader-nav{position:absolute;right:12px;bottom:12px;z-index:20;display:flex;flex-direction:column;gap:6px}
 .moyun-reader-nav button{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid var(--bd);border-radius:12px;background:var(--bg-inset);color:var(--tx3);box-shadow:var(--sh1)}

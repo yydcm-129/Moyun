@@ -1,0 +1,318 @@
+[
+  {
+    "name": "无MOD角色卡几何 空白角色 1366",
+    "ok": true,
+    "data": {
+      "width": 706,
+      "workbenchWidth": 982,
+      "left": 384,
+      "right": 1366,
+      "viewport": 1366,
+      "adjacent": true,
+      "ratios": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "overflow": false,
+      "mods": 0
+    }
+  },
+  {
+    "name": "无MOD角色卡几何 超长文本 1366",
+    "ok": true,
+    "data": {
+      "width": 706,
+      "workbenchWidth": 982,
+      "left": 384,
+      "right": 1366,
+      "viewport": 1366,
+      "adjacent": true,
+      "ratios": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "overflow": false,
+      "mods": 0
+    }
+  },
+  {
+    "name": "无MOD角色卡几何 空白角色 390",
+    "ok": true,
+    "data": {
+      "width": 364,
+      "workbenchWidth": 390,
+      "left": 0,
+      "right": 390,
+      "viewport": 390,
+      "adjacent": true,
+      "ratios": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "overflow": false,
+      "mods": 0
+    }
+  },
+  {
+    "name": "无MOD角色卡几何 超长文本 390",
+    "ok": true,
+    "data": {
+      "width": 364,
+      "workbenchWidth": 390,
+      "left": 0,
+      "right": 390,
+      "viewport": 390,
+      "adjacent": true,
+      "ratios": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "overflow": false,
+      "mods": 0
+    }
+  },
+  {
+    "name": "1280-light无MOD空白角色与超长文本几何",
+    "ok": true,
+    "data": [
+      {
+        "case": "blank",
+        "viewport": [
+          1280,
+          800
+        ],
+        "theme": "light",
+        "container": 660,
+        "widths": [
+          620,
+          620,
+          620,
+          620
+        ],
+        "ratio": 0.9393939393939394
+      },
+      {
+        "case": "long-unbroken",
+        "viewport": [
+          1280,
+          800
+        ],
+        "theme": "light",
+        "container": 660,
+        "widths": [
+          620,
+          620,
+          620,
+          620
+        ],
+        "ratio": 0.9393939393939394
+      }
+    ]
+  },
+  {
+    "name": "1280-dark无MOD空白角色与超长文本几何",
+    "ok": true,
+    "data": [
+      {
+        "case": "blank",
+        "viewport": [
+          1280,
+          800
+        ],
+        "theme": "dark",
+        "container": 660,
+        "widths": [
+          620,
+          620,
+          620,
+          620
+        ],
+        "ratio": 0.9393939393939394
+      },
+      {
+        "case": "long-unbroken",
+        "viewport": [
+          1280,
+          800
+        ],
+        "theme": "dark",
+        "container": 660,
+        "widths": [
+          620,
+          620,
+          620,
+          620
+        ],
+        "ratio": 0.9393939393939394
+      }
+    ]
+  },
+  {
+    "name": "360-light无MOD空白角色与超长文本几何",
+    "ok": true,
+    "data": [
+      {
+        "case": "blank",
+        "viewport": [
+          360,
+          740
+        ],
+        "theme": "light",
+        "container": 354,
+        "widths": [
+          334,
+          334,
+          334,
+          334
+        ],
+        "ratio": 0.943502824858757
+      },
+      {
+        "case": "long-unbroken",
+        "viewport": [
+          360,
+          740
+        ],
+        "theme": "light",
+        "container": 354,
+        "widths": [
+          334,
+          334,
+          334,
+          334
+        ],
+        "ratio": 0.943502824858757
+      }
+    ]
+  },
+  {
+    "name": "360-dark无MOD空白角色与超长文本几何",
+    "ok": true,
+    "data": [
+      {
+        "case": "blank",
+        "viewport": [
+          360,
+          740
+        ],
+        "theme": "dark",
+        "container": 354,
+        "widths": [
+          334,
+          334,
+          334,
+          334
+        ],
+        "ratio": 0.943502824858757
+      },
+      {
+        "case": "long-unbroken",
+        "viewport": [
+          360,
+          740
+        ],
+        "theme": "dark",
+        "container": 354,
+        "widths": [
+          334,
+          334,
+          334,
+          334
+        ],
+        "ratio": 0.943502824858757
+      }
+    ]
+  },
+  {
+    "name": "320-light无MOD空白角色与超长文本几何",
+    "ok": true,
+    "data": [
+      {
+        "case": "blank",
+        "viewport": [
+          320,
+          740
+        ],
+        "theme": "light",
+        "container": 314,
+        "widths": [
+          294,
+          294,
+          294,
+          294
+        ],
+        "ratio": 0.9363057324840764
+      },
+      {
+        "case": "long-unbroken",
+        "viewport": [
+          320,
+          740
+        ],
+        "theme": "light",
+        "container": 314,
+        "widths": [
+          294,
+          294,
+          294,
+          294
+        ],
+        "ratio": 0.9363057324840764
+      }
+    ]
+  },
+  {
+    "name": "320-dark无MOD空白角色与超长文本几何",
+    "ok": true,
+    "data": [
+      {
+        "case": "blank",
+        "viewport": [
+          320,
+          740
+        ],
+        "theme": "dark",
+        "container": 314,
+        "widths": [
+          294,
+          294,
+          294,
+          294
+        ],
+        "ratio": 0.9363057324840764
+      },
+      {
+        "case": "long-unbroken",
+        "viewport": [
+          320,
+          740
+        ],
+        "theme": "dark",
+        "container": 314,
+        "widths": [
+          294,
+          294,
+          294,
+          294
+        ],
+        "ratio": 0.9363057324840764
+      }
+    ]
+  }
+]

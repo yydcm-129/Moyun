@@ -1,0 +1,300 @@
+{
+  "passed": true,
+  "mock": true,
+  "results": [
+    {
+      "name": "真实 JSON 文件导入、工作台打开"
+    },
+    {
+      "name": "工作台 1280×800",
+      "overflow": 0,
+      "h": 44,
+      "hit": true,
+      "w": 786
+    },
+    {
+      "name": "工作台 1024×1366",
+      "overflow": 0,
+      "h": 44,
+      "hit": true,
+      "w": 786
+    },
+    {
+      "name": "工作台 768×1024",
+      "overflow": 0,
+      "h": 44,
+      "hit": true,
+      "w": 662
+    },
+    {
+      "name": "工作台 390×844",
+      "overflow": 0,
+      "h": 44,
+      "hit": true,
+      "w": 316
+    },
+    {
+      "name": "工作台 360×800",
+      "overflow": 0,
+      "h": 44,
+      "hit": true,
+      "w": 286
+    },
+    {
+      "name": "工作台 740×360",
+      "overflow": 0,
+      "h": 44,
+      "hit": true,
+      "w": 666
+    },
+    {
+      "name": "工作台 320×740",
+      "overflow": 0,
+      "h": 44,
+      "hit": true,
+      "w": 246
+    },
+    {
+      "name": "30001 字阻止发送",
+      "disabled": true,
+      "requests": 0
+    },
+    {
+      "name": "两书快照与三文件合并、跨书替名、未发送",
+      "text": "FILE_TEXT\n\nMARKDOWN\n\nJSONL_TEXT\n\nCLIP_LOCAL\n\nA走过石桥 FOREIGN_CLIP",
+      "requests": 0
+    },
+    {
+      "name": "同名追加、自动固定、只发所选材料",
+      "rows": 2,
+      "requests": 1,
+      "sent": true,
+      "prompt": "【本书固定文风】全章沿用以下表达规则，兼顾角色各自的口吻。只改变写法，保留作者要求、剧情事实和输出格式。\nRULE_TWO 用动作写情绪\n避免：禁止泛泛抒情",
+      "id": "id_1797589493996_vdfvyhph"
+    },
+    {
+      "name": "试写与正文使用同一份规则",
+      "rule": true,
+      "forbidden": true,
+      "other": false
+    },
+    {
+      "name": "刷新后正文 1",
+      "requests": 1,
+      "model": "style-fixture",
+      "rule": 1,
+      "first": false,
+      "forbidden": true,
+      "sample": false
+    },
+    {
+      "name": "刷新后正文 2",
+      "requests": 1,
+      "model": "style-fixture",
+      "rule": 1,
+      "first": false,
+      "forbidden": true,
+      "sample": false
+    },
+    {
+      "name": "按书隔离、切回恢复",
+      "b": "",
+      "id": "id_1797589493996_vdfvyhph",
+      "draft": ""
+    },
+    {
+      "name": "切回旧行"
+    },
+    {
+      "name": "停用插件后刷新，外部导入关闭，正文沿用固定规则",
+      "enabled": false,
+      "material": "",
+      "selected": "id_1797589493996_vdfvyhph"
+    },
+    {
+      "name": "关闭文风层停发"
+    },
+    {
+      "name": "白鸟接管暂停且解除后恢复",
+      "locked": true,
+      "restored": true
+    },
+    {
+      "name": "取消固定不回退首行"
+    },
+    {
+      "name": "卸载插件清理私有数据后仍只使用固定副本",
+      "packs": 0,
+      "selected": "id_1797589493996_vdfvyhph",
+      "privateData": false
+    },
+    {
+      "name": "模拟旧表升级保留第二行",
+      "count": 2,
+      "version": "1.6.0",
+      "second": true
+    },
+    {
+      "name": "全量备份还原新书后保留选择与插件文风库",
+      "count": 2,
+      "second": true,
+      "copy": true
+    },
+    {
+      "name": "本书文风下拉框可停用并重新选择",
+      "off": true,
+      "restored": true
+    },
+    {
+      "name": "无插件仅显示本分支喜欢，拒绝文件和空请求",
+      "pack": 0,
+      "raw": 0,
+      "clips": 2,
+      "blocked": true,
+      "requests": 0
+    },
+    {
+      "name": "跨书混选后关掉其他书，只保留当前书的勾选",
+      "both": true,
+      "keys": [
+        "nativeA:clip0"
+      ],
+      "localOnly": true,
+      "requests": 0
+    },
+    {
+      "name": "原生蒸馏 1280×800",
+      "h": 44,
+      "overflow": 0,
+      "bottom": 673.5,
+      "hit": true
+    },
+    {
+      "name": "原生蒸馏 1024×1366",
+      "h": 44,
+      "overflow": 0,
+      "bottom": 960.5,
+      "hit": true
+    },
+    {
+      "name": "原生蒸馏 768×1024",
+      "h": 44,
+      "overflow": 0,
+      "bottom": 789.5,
+      "hit": true
+    },
+    {
+      "name": "原生蒸馏 390×844",
+      "h": 44,
+      "overflow": 0,
+      "bottom": 710.5,
+      "hit": true
+    },
+    {
+      "name": "原生蒸馏 360×800",
+      "h": 44,
+      "overflow": 0,
+      "bottom": 688.5,
+      "hit": true
+    },
+    {
+      "name": "原生蒸馏 740×360",
+      "h": 44,
+      "overflow": 0,
+      "bottom": 339,
+      "hit": true
+    },
+    {
+      "name": "原生蒸馏 320×740",
+      "h": 44,
+      "overflow": 0,
+      "bottom": 658.5,
+      "hit": true
+    },
+    {
+      "name": "首轮只发所选整章，保存后自动选择",
+      "id": "id_1797589510950_874vfv9y"
+    },
+    {
+      "name": "次轮使用首轮规则、禁忌和新段落，保留首轮",
+      "id": "id_1797589511325_7skq8ia3"
+    },
+    {
+      "name": "正文只用 INK_SECOND",
+      "model": "style-fixture",
+      "rules": [
+        "INK_SECOND"
+      ],
+      "forbidden": true
+    },
+    {
+      "name": "刷新后两份文风合并为第三轮，无原文",
+      "id": "id_1797589519066_7hkkyu3q"
+    },
+    {
+      "name": "取消本分支全部喜欢并刷新，三轮结果和当前选择保留",
+      "likes": 0,
+      "rounds": 3,
+      "id": "id_1797589519066_7hkkyu3q"
+    },
+    {
+      "name": "正文只用 INK_MERGED",
+      "model": "style-fixture",
+      "rules": [
+        "INK_MERGED"
+      ],
+      "forbidden": true
+    },
+    {
+      "name": "正文只用 INK_RIVER",
+      "model": "style-fixture",
+      "rules": [
+        "INK_RIVER"
+      ],
+      "forbidden": true
+    },
+    {
+      "name": "正文只用 INK_MERGED",
+      "model": "style-fixture",
+      "rules": [
+        "INK_MERGED"
+      ],
+      "forbidden": true
+    },
+    {
+      "name": "正文只用 INK_FIRST",
+      "model": "style-fixture",
+      "rules": [
+        "INK_FIRST"
+      ],
+      "forbidden": true
+    },
+    {
+      "name": "正文只用 INK_COPY",
+      "model": "style-fixture",
+      "rules": [
+        "INK_COPY"
+      ],
+      "forbidden": true
+    },
+    {
+      "name": "复制后改动互不影响，副本不带原指南",
+      "id": "id_1797589529967_fs6msgjp",
+      "guide": false,
+      "bases": 1
+    },
+    {
+      "name": "请求途中切书再切回，旧请求中止，迟到结果丢弃",
+      "busy": false,
+      "aborted": true,
+      "open": false,
+      "late": false,
+      "selected": "INK_COPY"
+    },
+    {
+      "name": "阅读页点段落喜欢，从喜欢查看进入首轮，只发送刚收藏的一段",
+      "requests": 1
+    }
+  ],
+  "errors": []
+}

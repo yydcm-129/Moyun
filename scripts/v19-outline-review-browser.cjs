@@ -77,6 +77,7 @@ async function main(){
     if(process.argv.includes('--memory-recovery')){await require('./v19-legacy-memory-browser.cjs')(c,{backup:option('--backup')});return;}
     if(process.argv.includes('--character-relations')){await require('./v19-character-relations-browser.cjs')(c,{backup:option('--backup')});return;}
     if(process.argv.includes('--character-batch')){await require('./v20-character-batch-browser.cjs')(c);return;}
+    if(process.argv.includes('--style-distiller')){await require('./v20-style-distiller-browser.cjs')(c);return;}
     if(process.argv.includes('--memory-classic')){await require('./v20-memory-browser.cjs')(c);return;}
     if(process.argv.includes('--planning-wait')){await require('./v20-planning-wait-browser.cjs')(c);return;}
     if(process.argv.includes('--real-book')){await require('./v20-real-book-browser.cjs')(c,{backup:option('--backup')});return;}
