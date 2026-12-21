@@ -288,6 +288,9 @@ const snowwingMod = {
 };
 
 function baseState(api) {
+  // 本组 golden 刻画已保存的旧书。1221 起新书旧预设默认全关，旧书仍恢复原开关。
+  const legacyEnabled = new Set(['rp2','rp3','rp4','rp_antirepeat','rp6','rp_anti_number_immersion']);
+  api.presets.value.forEach(preset => { preset.enabled = legacyEnabled.has(preset.id); });
   api.novel.value = {
     title: '测试书：旧书店来信',
     theme: '现代都市背景的轻奇幻故事，围绕一家旧书店展开。',

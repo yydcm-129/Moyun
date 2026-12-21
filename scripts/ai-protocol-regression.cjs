@@ -27,6 +27,43 @@ async function run(text,cfg=init(),size=7){responder=()=>wire(text,size);return 
 async function test(label,fn){await fn();passed++;console.log('PASS',label);}
 async function withSettings(settings,fn){const before={...c.settings.value};Object.assign(c.settings.value,settings);try{return await fn();}finally{c.settings.value=before;}}
 async function main(){
+ await test('已完成响应收尾不再被无字超时误杀',()=>withSettings({waitIndefinitely:false},async()=>{
+  c.normalizeNoOutputTimeout=()=>0.02;let canceled=false;
+  responder=()=>new Response(new ReadableStream({start(s){s.enqueue(new TextEncoder().encode(event(chunk('完成正文','stop'))));},cancel(){canceled=true}}),{headers:{'content-type':'text/event-stream'}});
+  try{const result=await call('readAdapterResponse',await call('fetchAiAdapterResponse',init()),request,{stream:true});assert.equal(result.text,'完成正文');assert(canceled);}finally{c.normalizeNoOutputTimeout=()=>45;}
+ }));
+ await test('模型声明结束后即使连接保持打开也能结束，并保留随后用量',()=>withSettings({waitIndefinitely:true},async()=>{
+  for(const adapterId of ['openai-chat','openai-compatible','gemini-generate','anthropic-messages']){
+   const payload=adapterId==='gemini-generate'?{candidates:[{content:{parts:[{text:'已完成正文'}]},finishReason:'STOP'}]}:adapterId==='anthropic-messages'?{type:'content_block_delta',delta:{type:'text_delta',text:'已完成正文'}}:chunk('已完成正文','stop');
+   let canceled=false,usageTimer,usage;const controller=new AbortController();
+   responder=()=>new Response(new ReadableStream({start(s){s.enqueue(new TextEncoder().encode(event(payload)+(adapterId==='anthropic-messages'?event({type:'message_delta',delta:{stop_reason:'end_turn'}}):'')));usageTimer=setTimeout(()=>s.enqueue(new TextEncoder().encode(event({choices:[],usage:{prompt_tokens:100,completion_tokens:20,total_tokens:120}}))),100);},cancel(){canceled=true;clearTimeout(usageTimer)}}),{headers:{'content-type':'text/event-stream'}});
+   const safety=setTimeout(()=>controller.abort(new DOMException('完成后仍未退出','AbortError')),1800);
+   const before=requests.length;try{const cfg={...init({adapterId}),signal:controller.signal,onUsage:value=>{if(value.total)usage=value}};const result=await call('readAdapterResponse',await call('fetchAiAdapterResponse',cfg),{...request,adapterId},{stream:true});assert.equal(result.text,'已完成正文');assert.equal(usage.total,120);assert(canceled);assert.equal(requests.length-before,1);}finally{clearTimeout(safety)}
+  }
+ }));
+ await test('无限等待在四协议非流式请求中保留延迟完成结果',()=>withSettings({waitIndefinitely:true,geminiTestInput:false},async()=>{
+  c.normalizeNoOutputTimeout=()=>0.02;
+  try{for(const adapterId of ['openai-chat','openai-compatible','gemini-generate','anthropic-messages']){
+   const payload=adapterId==='gemini-generate'?{candidates:[{content:{parts:[{text:'非流式等待完成'}]},finishReason:'STOP'}]}:adapterId==='anthropic-messages'?{content:[{type:'text',text:'非流式等待完成'}],stop_reason:'end_turn'}:{choices:[{message:{content:'非流式等待完成'},finish_reason:'stop'}]};
+   let timer;responder=()=>new Response(new ReadableStream({start(s){timer=setTimeout(()=>{s.enqueue(new TextEncoder().encode(JSON.stringify(payload)));s.close()},110)},cancel(){clearTimeout(timer)}}),{headers:{'content-type':'application/json'}});
+   const cfg=init({adapterId},{stream:false});const before=requests.length,r=await call('readAdapterResponse',await call('fetchAiAdapterResponse',cfg),{...request,adapterId},{stream:false});assert.equal(r.text,'非流式等待完成');assert.equal(requests.length-before,1);
+  }}finally{c.normalizeNoOutputTimeout=()=>45;}
+ }));
+ await test('无正文运行时的独立请求仍可构建，活动请求固定等待设置',()=>{
+  c._activeGenerationRun=null;assert.equal(init().waitIndefinitely,false);
+  const controller=new AbortController();c._activeGenerationRun={controller,waitIndefinitely:true};
+  assert.equal(init({},{signal:controller.signal}).waitIndefinitely,true);assert.equal(init().waitIndefinitely,false);
+  assert.equal(init({},{signal:controller.signal,useGlobalSettings:false}).waitIndefinitely,false);delete c._activeGenerationRun;
+ });
+ await test('无限等待独立于测试输入，四协议不改正文且仍能手动中止',()=>withSettings({waitIndefinitely:true,geminiTestInput:false},async()=>{
+  c.normalizeNoOutputTimeout=()=>0.02;
+  try{for(const adapterId of ['openai-chat','openai-compatible','gemini-generate','anthropic-messages']){
+   const cfg=init({adapterId});assert.equal(cfg.waitIndefinitely,true);assert.equal(cfg.geminiTestInput,false);assert.equal(cfg.wireMessages[0].content,'测试');assert.equal(init({adapterId},{stream:true,useGlobalSettings:false}).waitIndefinitely,false);
+   let timer;responder=()=>new Response(new ReadableStream({start(s){timer=setTimeout(()=>{const data=adapterId==='gemini-generate'?{candidates:[{content:{parts:[{text:'等待后正常完成'}]},finishReason:'STOP'}]}:adapterId==='anthropic-messages'?{type:'content_block_delta',delta:{type:'text_delta',text:'等待后正常完成'}}:chunk('等待后正常完成','stop');s.enqueue(new TextEncoder().encode(event(data)));s.close();},110);},cancel(){clearTimeout(timer)}}),{headers:{'content-type':'text/event-stream'}});
+   const before=requests.length,result=await call('readAdapterResponse',await call('fetchAiAdapterResponse',cfg),{...request,adapterId},{stream:true});assert.equal(result.rawText,'等待后正常完成');assert.equal(requests.length-before,1);
+   let canceled=false;const stop=new AbortController();responder=()=>new Response(new ReadableStream({cancel(){canceled=true;}}));const pending=(await call('fetchAiAdapterResponse',{...cfg,signal:stop.signal})).text();setTimeout(()=>stop.abort(new DOMException('用户停止','AbortError')),80);await assert.rejects(pending,e=>e.name==='AbortError');assert(canceled);
+  }}finally{c.normalizeNoOutputTimeout=()=>45;}
+ }));
  await test('抗截断默认关闭、非Gemini及诊断请求豁免，保持流式选择',async()=>{
   for(const saved of [undefined,false,true])for(const model of ['gemini-3.8-flash','[AN]gemini-3.8-flash','other'])for(const adapterId of ['openai-chat','openai-compatible','gemini-generate','anthropic-messages'])for(const stream of [false,true])for(const diagnostic of [false,true])await withSettings({preventTruncation:saved},()=>{
    const cfg=init({model,adapterId},{stream,...(diagnostic?{useGlobalSettings:false}:{})}),enabled=saved===true&&/gemini/i.test(model)&&!diagnostic;

@@ -1,0 +1,52 @@
+PASS 干净书库默认无限等待关闭且旧预设全关 {"wait":false,"presets":[{"id":"rp2","on":false},{"id":"rp3","on":false},{"id":"rp4","on":false},{"id":"rp5","on":false},{"id":"rp_antirepeat","on":false},{"id":"rp6","on":false},{"id":"rp_anti_number_immersion","on":false},{"id":"bp1","on":false},{"id":"bp2","on":false},{"id":"bp3","on":false},{"id":"bp4","on":false}]}
+PASS 新增本章细纲即使提到卷纲也只写本章，衔接问题以toast提醒 {"novelUnchanged":true,"firstUnchanged":true,"added":true,"notice":"建议注意：新增船票线索可能与原卷纲不一致，请作者自行核对。；本章细纲已补写，但缺目标/场景（4/9 项），建议再补写","volumeReview":false,"calls":1}
+PASS 单独修改总纲不生成卷纲候选，不发额外卷纲修复请求 {"calls":1,"volumesUnchanged":true,"detailsUnchanged":true,"hasVolumeCandidate":false,"notice":"大纲修改已生成；建议注意：卷纲仍是旧计划，可由作者决定是否调整。","candidateChars":315}
+PASS 明确追加章节并重新分卷仍可审阅、接受，原细纲保留 {"calls":1,"waiting":true,"count":3,"oldKept":true,"volumeEnd":3,"newStory":true}
+PASS 白鸟临时接管并恢复原未完模式 false {"active":{"checked":true,"disabled":true},"restored":{"checked":false,"disabled":true},"unchanged":true}
+PASS 白鸟临时接管并恢复原未完模式 true {"active":{"checked":true,"disabled":true},"restored":{"checked":true,"disabled":false},"unchanged":true}
+PASS 持续思考跨过首字期限，实际正文仍完成保存 {"calls":1,"added":1,"generating":false}
+PASS 只有空心跳时确实停止，不把无字响应当作完成 {"calls":1,"added":0,"generating":false}
+PASS 320 测试输入不自动停止，显示指定提示且手动停止有效 {"active":true,"notice":true,"calls":1,"overflow":false}
+PASS 1024 测试输入不自动停止，显示指定提示且手动停止有效 {"active":true,"notice":true,"calls":1,"overflow":false}
+PASS 1280 测试输入不自动停止，显示指定提示且手动停止有效 {"active":true,"notice":true,"calls":1,"overflow":false}
+PASS 无限等待与正文手动终止 1280 {"active":true,"calls":1,"aborted":false,"height":44,"hit":true,"overflow":false,"preflightMs":70.80000000074506}
+PASS 无限等待与正文手动终止 1024 {"active":true,"calls":1,"aborted":false,"height":44,"hit":true,"overflow":false,"preflightMs":52.700000000186265}
+PASS 无限等待与正文手动终止 390 {"active":true,"calls":1,"aborted":false,"height":44,"hit":true,"overflow":false,"preflightMs":38.299999999813735}
+PASS 无限等待与正文手动终止 320 {"active":true,"calls":1,"aborted":false,"height":44,"hit":true,"overflow":false,"preflightMs":40.200000000186265}
+PASS 接口声明结束但保持连接时自动完成正文 {"active":false,"canceled":true,"chapters":2,"calls":1}
+PASS 已收到正文再停顿仍等到手动终止并保留内容 {"preserved":true}
+PASS 当前请求的等待设置固定，关闭开关从下一请求生效 {"currentStillWaiting":true}
+PASS 正文结束后的摘要补录同样可以无限等待和手动停止 {"active":true,"stop":true,"calls":2,"aborted":false}
+PASS 无限等待遇网络断开仍结束，不自动重复请求 {"active":false,"calls":1}
+PASS 切书终止旧书等待，不把请求带入新书 {"active":false,"aborted":true,"book":"wait-other-book"}
+PASS 关闭无限等待恢复超时且不会自动重发 {"active":false,"aborted":true,"calls":1}
+node : AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+所在位置 行:2 字符: 478
++ ... w($false)); node scripts/v19-outline-review-browser.cjs --writing-wai ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (AssertionError ...tly deep-equal::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
++ actual - expected
+
+  {
++   enabled: false,
++   on: false,
++   rule: '<anti_deviation>\n' +
++     '严格遵循用户给出的剧情走向和章节要求：\n' +
++     '-禁止擅自跳过场景或省略重要情节\n' +
++     '- 禁止时间跳跃，禁止快速推进剧情\n' +
++     '- 每个场景都要充分展开描写，不能一笔带过\n' +
++     '- 不要偏离用户指定的剧情方向\n' +
++     '- 禁止自行添加用户未提及的重大转折\n' +
++     '- 当细纲内容已写完时自然收尾，不要为凑字数编造新剧情\n' +
++     '</anti_deviation>'
+-   enabled: true,
+-   on: true,
+-   rule: '用户修改的旧规则'
+  }
+
+    at F:\yydcm129\codex 墨韵接手\Moyun\scripts\v20-writing-wait-browser.cjs:35:1346
+    at async check (F:\yydcm129\codex 墨韵接手\Moyun\scripts\v20-writing-wait-browser.cjs:5:42)
+    at async module.exports (F:\yydcm129\codex 墨韵接手\Moyun\scripts\v20-writing-wait-browser.cjs:35:3)
+    at async main (F:\yydcm129\codex 墨韵接手\Moyun\scripts\v19-outline-review-browser.cjs:80:49)

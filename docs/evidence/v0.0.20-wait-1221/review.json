@@ -1,0 +1,133 @@
+{
+  "passed": true,
+  "generatedAt": "2026-12-21T06:25:00.190Z",
+  "baseline": "c193aacb088524c9edf08febef289e6eb9afd154",
+  "branch": "feat/v20-wait-1221",
+  "method": "检查基线公告和版本、重建产物字符串并逐字比较、校验改动范围和最终门禁、git diff --check",
+  "checks": [
+    {
+      "name": "版本和包锁文件保持基线",
+      "passed": true,
+      "data": {
+        "version": "0.0.20"
+      }
+    },
+    {
+      "name": "页面公告与已读标识保持基线",
+      "passed": true,
+      "data": {
+        "latestAnnouncement": "web-2026-12-18-1218-native-style-distiller"
+      }
+    },
+    {
+      "name": "构建产物与源模板逐字一致",
+      "passed": true,
+      "data": {
+        "cssVersion": "996514a59955",
+        "jsVersion": "ebe71f5704d6"
+      }
+    },
+    {
+      "name": "改动限于本轮源码、测试与交付说明",
+      "passed": true,
+      "data": [
+        "assets/js/moyun.js",
+        "docs/HANDOFF.md",
+        "index.html",
+        "scripts/ai-protocol-regression.cjs",
+        "scripts/fixtures/v0.0.19/settings-search-cases.json",
+        "scripts/gate.cjs",
+        "scripts/preset-refactor.test.cjs",
+        "scripts/v18-browser.cjs",
+        "scripts/v19-outline-review-browser.cjs",
+        "source/moyun.single.html",
+        "docs/V0.0.20_WAIT_PERFORMANCE_1221_REPORT.md",
+        "docs/evidence/v0.0.20-wait-1221/README.md",
+        "docs/evidence/v0.0.20-wait-1221/browser-gate.json",
+        "docs/evidence/v0.0.20-wait-1221/browser-gate.log",
+        "docs/evidence/v0.0.20-wait-1221/comparison.json",
+        "docs/evidence/v0.0.20-wait-1221/earlier-browser-gate.json",
+        "docs/evidence/v0.0.20-wait-1221/earlier-browser-gate.log",
+        "docs/evidence/v0.0.20-wait-1221/initial-input-fixture-failure.json",
+        "docs/evidence/v0.0.20-wait-1221/initial-output-fixture-failure.log",
+        "docs/evidence/v0.0.20-wait-1221/initial-save-delay-failure.log",
+        "docs/evidence/v0.0.20-wait-1221/performance-initial.json",
+        "docs/evidence/v0.0.20-wait-1221/performance.json",
+        "docs/evidence/v0.0.20-wait-1221/protocol-terminal-before.log",
+        "docs/evidence/v0.0.20-wait-1221/protocol-terminal-timeout-before.log",
+        "docs/evidence/v0.0.20-wait-1221/protocol.log",
+        "docs/evidence/v0.0.20-wait-1221/settings-infinite-wait-320.png",
+        "docs/evidence/v0.0.20-wait-1221/unit-gate.json",
+        "docs/evidence/v0.0.20-wait-1221/unit-gate.log",
+        "docs/evidence/v0.0.20-wait-1221/wait-results.json",
+        "docs/evidence/v0.0.20-wait-1221/waiting-1024.png",
+        "docs/evidence/v0.0.20-wait-1221/waiting-1280.png",
+        "docs/evidence/v0.0.20-wait-1221/waiting-320.png",
+        "docs/evidence/v0.0.20-wait-1221/waiting-390.png",
+        "scripts/v20-writing-comparison.cjs",
+        "scripts/v20-writing-performance-browser.cjs",
+        "scripts/v20-writing-wait-browser.cjs",
+        "scripts/v20-writing-wait.test.cjs"
+      ]
+    },
+    {
+      "name": "最终门禁没有失败或跳过",
+      "passed": true,
+      "data": {
+        "browser-gate.json": {
+          "steps": 37,
+          "generatedAt": "2026-12-21T06:23:59.229Z",
+          "withBrowser": true
+        },
+        "unit-gate.json": {
+          "steps": 10,
+          "generatedAt": "2026-12-21T06:24:26.262Z",
+          "withBrowser": false
+        }
+      }
+    },
+    {
+      "name": "等待与大输入专项结果完整",
+      "passed": true,
+      "data": {
+        "waitChecks": 14,
+        "performanceSamples": 21,
+        "fullInputSamples": 9,
+        "maxHistoryChars": 1200217,
+        "geometryCases": 12
+      }
+    },
+    {
+      "name": "差异空白检查",
+      "passed": true,
+      "data": true
+    }
+  ],
+  "hashes": [
+    {
+      "file": "source/moyun.single.html",
+      "sha256": "2c525de76f4ffecc8706be408b9c10df4ddb2188e9afe1eaa198e72db891cdef",
+      "bytes": 3764499
+    },
+    {
+      "file": "assets/js/moyun.js",
+      "sha256": "dca754f07a26d8d0f9b2a4a19dfd1c3803bcbcaad33456f5ecfee89641bbf2d8",
+      "bytes": 2794400
+    },
+    {
+      "file": "assets/css/moyun.css",
+      "sha256": "da5842b0d82725bd56bea4e7ae0627e7b0746891acc9edfda4517a8531477ef3",
+      "bytes": 150190
+    },
+    {
+      "file": "index.html",
+      "sha256": "39b71a08729983607099e9c76a31c4d19eb9e8227383b79b2149152bf054d081",
+      "bytes": 820189
+    }
+  ],
+  "limitations": [
+    "本地合成数据和模拟接口",
+    "没有真实服务商或手机真机验证",
+    "没有上传或发布"
+  ]
+}

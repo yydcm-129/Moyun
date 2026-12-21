@@ -1242,7 +1242,7 @@
             </button>
           </div>
         </div>
-        <div class="text-[10px] mb-3" style="color:var(--tx4)">保留全部旧版预设，可编辑、开关并指定作用模块；与上方预设共同生效。</div>
+        <div class="text-[10px] mb-3" style="color:var(--tx4)">新用户的旧版预设默认关闭。已有设置保持不变，可编辑、开关并指定作用模块；启用后与上方预设共同生效。</div>
         <div class="space-y-2">
           <div v-for="(p, pi) in presets" :key="p.id" :data-preset-id="p.id" class="card overflow-hidden">
             <div class="flex items-center gap-2 px-3 py-2" style="border-bottom:1px solid var(--bd)">
@@ -2986,13 +2986,15 @@
                 </div>
                 <p class="text-[10px]" style="color:var(--tx4)">{{ getModelForModule('writing') || '未配置模型' }}</p>
                 <button type="button" class="btn-ghost text-xs px-4 py-2" @click="beginImmersiveWritingFromGeneration">我来写</button>
-                <div v-if="settings.geminiTestInput" class="text-xs mt-2" style="color:var(--tx3)">已启用测试输入，请耐心等待</div>
+                <div v-if="generationWaitIndefinitely" class="text-xs mt-2" style="color:var(--tx3)">已开启无限等待，由你决定何时停止</div>
+                <div v-else-if="settings.geminiTestInput" class="text-xs mt-2" style="color:var(--tx3)">已启用测试输入，请耐心等待</div>
                 <div v-else-if="genStalled" class="text-xs font-bold mt-2" style="color:var(--warn)">
                   一段时间未收到文字，正在等待模型继续输出
                 </div>
                 <div v-else-if="reasoningHeavyNoBody" class="text-xs mt-2 px-2" style="color:var(--warn)">
                   模型仍在推演、尚未落笔正文；可继续等待，或停止后降低本章字数与参与上下文
                 </div>
+                <button v-if="manualStopAvailable" type="button" data-writing-manual-stop @click="startGeneration()" class="btn-ghost mt-3 px-5 min-h-[44px] text-sm">手动终止</button>
               </div>
             </div>
             <details v-if="settings.enableThinking && streamCotContent" class="cot-stream-box" :class="streamCotActive ? 'cot-active' : ''">
@@ -5889,6 +5891,11 @@
             <div class="pr-3"><span class="text-sm font-bold" style="color:var(--tx)">首字超时</span><br><span class="text-[10px]" style="color:var(--tx3)">{{ settings.geminiTestInput ? '已启用测试输入，请耐心等待' : '思考文字和正文都算响应；空心跳不算。收到文字后按无字间隔等待。' }}</span></div>
             <label class="flex items-center gap-1 shrink-0"><input type="number" v-model.number="settings.noOutputTimeoutSec" @change="settings.noOutputTimeoutSec=normalizeNoOutputTimeout(settings.noOutputTimeoutSec);saveData()" min="1" max="3600" step="1" class="input-field text-xs py-1 text-center" style="width:78px" aria-label="首字超时时间"><span class="text-xs" style="color:var(--tx3)">秒</span></label>
           </div>
+
+          <div id="settings-search-infinite-wait" class="flex items-center justify-between py-2 gap-3" data-settings-infinite-wait>
+            <div><span class="text-sm font-bold" style="color:var(--tx)">无限等待</span><br><span class="text-[10px]" style="color:var(--tx3)">开启后不因长时间无文字自动终止。超过上方时长，正文区显示手动终止。下一次请求生效，网络断开或接口报错仍会提示。</span></div>
+            <button type="button" role="switch" :aria-checked="settings.waitIndefinitely === true" aria-label="无限等待" @click="settings.waitIndefinitely=!settings.waitIndefinitely;saveData()" class="moyun-toggle-hitbox shrink-0"><span aria-hidden="true" class="toggle-track" :class="settings.waitIndefinitely?'toggle-on':'toggle-off'"><span class="toggle-thumb"></span></span></button>
+          </div>
 		  
           <div id="settings-search-thinking" class="flex items-center justify-between py-2">
             <div><span class="text-sm font-bold" style="color:var(--tx)">显示思维链</span><br><span class="text-[10px]" style="color:var(--tx3)">展示AI的思考过程（如DeepSeek的推理）</span></div>
@@ -7098,7 +7105,7 @@
 <!-- PART_1_END -->
 </div><!-- #app 结束 -->
 
-<script src="./assets/js/moyun.js?v=355ced1c3665"></script>
+<script src="./assets/js/moyun.js?v=ebe71f5704d6"></script>
 <!-- PART_1_END -->
 </body>
 </html>

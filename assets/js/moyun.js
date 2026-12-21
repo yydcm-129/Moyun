@@ -4503,7 +4503,7 @@ const moyunApp = createApp({
       autoCheckContinuity: true, allowAiNeighborAdjustment: false,
       commentCount: 8, autoScroll: true,
       readerScrollNavEnabled: false, readerScrollShowSeconds: 0.5, readerScrollHideSeconds: 3,
-      noOutputTimeoutSec: 45,
+      noOutputTimeoutSec: 45, waitIndefinitely: false,
       enableReviewer: false, enableThinking: true,
       commentInline: false, commentAutoGenerate: true,
       // v0.0.13 req2：二轮补写开关，默认开启；关闭后首轮字数不足不再自动追加第二次请求。
@@ -11071,11 +11071,19 @@ function copyLastChapterContextText() {
       const reader = response.body.getReader(), decoder = new TextDecoder();
       const cancelRead = () => { reader.cancel().catch(() => {}); };
       signal?.addEventListener('abort', cancelRead, {once:true});
-      let buffer = '', eventLines = [], mode = '', ended = false; const queue = [];
+      let buffer = '', eventLines = [], mode = '', ended = false, completionTimer; const queue = [];
       function dispatch() {
         if (!eventLines.length) return; const raw = eventLines.join('\n'); eventLines = [];
         if (raw.trim() === '[DONE]') { ended = true; return; } if (!raw.trim()) return;
-        try { queue.push(JSON.parse(raw)); } catch { throw aiTransportError('API 流式事件 JSON 损坏，不能当成完整输出', 'sse-json'); }
+        let data;
+        try { data = JSON.parse(raw); } catch { throw aiTransportError('API 流式事件 JSON 损坏，不能当成完整输出', 'sse-json'); }
+        queue.push(data);
+        // 部分兼容站返回停止原因后不发 [DONE]、也不关闭连接。结束后留一秒接收尾部用量，
+        // 到期只结束已完成的响应；没有收到停止原因时仍遵守用户的无限等待设置。
+        const completed = (Array.isArray(data?.choices) ? data.choices : []).some(choice => !!choice?.finish_reason)
+          || (Array.isArray(data?.candidates) ? data.candidates : []).some(candidate => !!candidate?.finishReason)
+          || data?.type === 'message_stop' || (data?.type === 'message_delta' && !!data.delta?.stop_reason);
+        if (completed && !completionTimer) completionTimer = setTimeout(() => { ended = true; cancelRead(); }, 1000);
       }
       function line(value) {
         if (ended) return;
@@ -11117,7 +11125,7 @@ function copyLastChapterContextText() {
       } catch (error) {
         if (error?.name === 'TypeError') throw aiTransportError('网络连接中断，已收到的内容保留为预览：' + sanitizeApiErrorDetail(error.message), 'network-read');
         throw error;
-      } finally { signal?.removeEventListener('abort',cancelRead); try { await reader.cancel(); } catch {} reader.releaseLock(); }
+      } finally { clearTimeout(completionTimer); signal?.removeEventListener('abort',cancelRead); try { await reader.cancel(); } catch {} reader.releaseLock(); }
     }
     function assertAiWirePayload(data) {
       const message = extractAiResponseErrorMessage(data);
@@ -11232,7 +11240,7 @@ function copyLastChapterContextText() {
     async function fetchAiAdapterResponse(init) {
       const controller = new AbortController(), parentSignal = init.signal;
       let idleTimer;
-      const touch = () => { clearTimeout(idleTimer); if (!init.waitForTestInput) idleTimer = setTimeout(() => controller.abort(new DOMException('API 长时间没有返回文字，请检查网络或调整超时时间','TimeoutError')), normalizeNoOutputTimeout(settings.value.noOutputTimeoutSec) * 1000); };
+      const touch = () => { clearTimeout(idleTimer); if (!init.waitForTestInput && !init.waitIndefinitely) idleTimer = setTimeout(() => controller.abort(new DOMException('API 长时间没有返回文字，请检查网络或调整超时时间','TimeoutError')), normalizeNoOutputTimeout(settings.value.noOutputTimeoutSec) * 1000); };
       const abort = () => controller.abort(parentSignal?.reason || new DOMException('请求已停止','AbortError'));
       if (parentSignal?.aborted) abort(); else parentSignal?.addEventListener('abort',abort,{once:true});
       const cleanup = () => { clearTimeout(idleTimer); parentSignal?.removeEventListener('abort',abort); };
@@ -11241,7 +11249,7 @@ function copyLastChapterContextText() {
       init.onUsage?.({}, usageId);
       const send = () => { if(typeof recordSentPrompt==='function')recordSentPrompt(init); touch(); return fetch(init.url, { method:'POST', headers:init.headers, body:JSON.stringify(init.body), signal:init.signal,
         moyunDiagnostic:{adapter:init.adapterId,module:init.diagnosticModule,originalMessages:init.geminiTestInput ? init.wireMessages : undefined,
-          switches:{geminiTestInput:!!init.geminiTestInput,preventTruncation:!!init.preventTruncation,waitForTestInput:!!init.waitForTestInput},attemptAt:new Date().toISOString()} }); };
+          switches:{geminiTestInput:!!init.geminiTestInput,preventTruncation:!!init.preventTruncation,waitForTestInput:!!init.waitForTestInput,waitIndefinitely:!!init.waitIndefinitely},attemptAt:new Date().toISOString()} }); };
       let response;
       try { response = await send(); } catch (error) { cleanup(); throw error; }
       if (!response.ok) { cleanup(); return response; }
@@ -11255,10 +11263,12 @@ function copyLastChapterContextText() {
             // 只把实际文字（含思考与工具文字）视为输出；SSE 心跳、角色名和空事件不刷新等待时间。
             const choice = data.choices?.[0], parts = data.candidates?.[0]?.content?.parts || data.content || [];
             const output = [parseAdapterStreamEvent(data, init.adapterId).text, extractNativeReasoningFromPayload(data), data.delta?.text, data.delta?.thinking, data.content_block?.text, data.content_block?.thinking, data.delta?.partial_json, ...(Array.isArray(parts) ? parts.flatMap(p => [p.text,p.thinking,p.functionCall ? JSON.stringify(p.functionCall.args) : '']) : []), ...(choice?.delta?.tool_calls || choice?.message?.tool_calls || []).map(t => t.function?.arguments)];
-            if (output.some(value => typeof value === 'string' && value.trim())) touch();
+            if (output.some(value => typeof value === 'string' && value.trim())) { touch(); if (typeof writingUsageSinks !== 'undefined' && writingUsageSinks.has(parentSignal) && typeof _lastChunk === 'number') _lastChunk = Date.now(); }
             if (!reply && !init.stream) partialText = ['openai-chat','openai-compatible'].includes(init.adapterId) ? String(extractAiResponseParts(data).text || '') : extractAdapterText(data, init.adapterId);
             const usage = extractAiUsage(data);
             if (usage && init.onUsage) init.onUsage(usage, usageId);
+            // 模型已经结束后只收集尾部用量，不能再被较短的无字超时误杀。
+            if (finishReason || data?.type === 'message_stop') clearTimeout(idleTimer);
             if(reply){for(const event of reply.push(data,init.stream))yield event;}else yield data;
           }
           const truncated=isAiFinishReasonTruncated(finishReason);
@@ -11306,6 +11316,7 @@ function copyLastChapterContextText() {
       }
       const stream = options.stream === true;
       const global=options.useGlobalSettings!==false;
+      const activeWait = typeof _activeGenerationRun !== 'undefined' && !!_activeGenerationRun && _activeGenerationRun.controller?.signal === options.signal ? _activeGenerationRun.waitIndefinitely : settings.value.waitIndefinitely === true;
       const wireMessages = messages;
       const geminiTestInput = global && settings.value.geminiTestInput === true
         && adapterId === 'gemini-generate' && /gemini/i.test(String(request.model || ''));
@@ -11356,7 +11367,7 @@ function copyLastChapterContextText() {
           body.tools=[...(body.tools || []),{type:'function',function:{name:'output_reply',description,parameters}}];body.tool_choice={type:'function',function:{name:'output_reply'}};body.parallel_tool_calls=false;
         }
       }
-      return { adapterId, url:getAdapterEndpoint(request, { stream }), headers, body, preventTruncation, geminiTestInput, waitForTestInput:global && settings.value.geminiTestInput === true, signal:options.signal, stream, wireMessages, sentMessages:messages, onUsage:options.onUsage || (typeof writingUsageSinks === 'undefined' ? undefined : writingUsageSinks.get(options.signal)) };
+      return { adapterId, url:getAdapterEndpoint(request, { stream }), headers, body, preventTruncation, geminiTestInput, waitForTestInput:global && settings.value.geminiTestInput === true, waitIndefinitely:global && (options.waitIndefinitely ?? activeWait) === true, signal:options.signal, stream, wireMessages, sentMessages:messages, onUsage:options.onUsage || (typeof writingUsageSinks === 'undefined' ? undefined : writingUsageSinks.get(options.signal)) };
     }
 
     function extractAdapterText(data, adapterId) {
@@ -14498,7 +14509,7 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       {id:'bp2',name:'沉浸叙事',content:'注重沉浸感和代入感。用感官细节丰富场景描写。减少上帝视角，尽量通过角色的感受来展现世界。',enabled:false,applyTo:['writing'],isBuiltin:true,_expanded:false},
       {id:'bp3',name:'禁止说教',content:'禁止说教或道德评判。不要在叙述中加入作者的道德评价。让读者自己判断对错。',enabled:false,applyTo:['writing'],isBuiltin:true,_expanded:false},
       {id:'bp4',name:'保持悬念',content:'保持悬念和张力。不要提前揭示重要信息。每章结尾留下钩子。伏笔要自然埋设，不要生硬。',enabled:false,applyTo:['writing'],isBuiltin:true,_expanded:false}
-    ]);
+    ].map(preset => ({ ...preset, enabled: false })));
 
 
     function addPreset() {
@@ -36217,6 +36228,8 @@ function getWritingModelLabel() {
     const genCharCount = ref(0);
     const genRate = ref(0);
     const genStalled = ref(false);
+    const manualStopAvailable = ref(false);
+    const generationWaitIndefinitely = computed(() => isGenerating.value && _activeGenerationRun?.waitIndefinitely === true);
     // 中文注释：推理模型可能连续几分钟只写 reasoning 通道，此时正文字数一直是 0，
     // 生成卡片若只显示正文字数，用户会以为卡死。这两个值让“在推演”这件事始终可见。
     const streamReasoningCharCount = computed(() => String(streamNativeThinking.value || '').length + String(streamCotContent.value || '').length);
@@ -36313,8 +36326,10 @@ function getWritingModelLabel() {
 
     // 启动生成计时器
     function startGenTimer() {
+      if (_genTimer) clearInterval(_genTimer);
       _genStart = Date.now(); _lastChunk = Date.now();
-      genElapsed.value = '00:00'; genCharCount.value = 0; genRate.value = 0; genStalled.value = false;
+      genElapsed.value = '00:00'; genCharCount.value = 0; genRate.value = 0; genStalled.value = false; manualStopAvailable.value = false;
+      const waitIndefinitely = _activeGenerationRun?.waitIndefinitely === true;
       _genTimer = setInterval(() => {
         const sec = (Date.now() - _genStart) / 1000;
         genElapsed.value = formatDuration(sec);
@@ -36324,15 +36339,16 @@ function getWritingModelLabel() {
         genStalled.value = (Date.now() - _lastChunk > (cotExpected ? 30000 : 15000));
         // 思考文字也是首次响应；收到字后由传输层处理无字间隔。测试输入允许一直等到手动停止。
         const noOutputTimeoutMs = normalizeNoOutputTimeout(settings.value.noOutputTimeoutSec) * 1000;
+        if (isGenerating.value && waitIndefinitely && Date.now() - _lastChunk >= noOutputTimeoutMs) manualStopAvailable.value = true;
         const hasAnyOutput = [streamCotContent.value,streamNativeThinking.value,streamContent.value].some(value=>String(value||'').trim());
-        if (isGenerating.value && !settings.value.geminiTestInput && !hasAnyOutput && Date.now() - _genStart >= noOutputTimeoutMs && _generationStopReason !== 'no-output-timeout') {
+        if (isGenerating.value && !waitIndefinitely && !settings.value.geminiTestInput && !hasAnyOutput && Date.now() - _genStart >= noOutputTimeoutMs && _generationStopReason !== 'no-output-timeout') {
           _generationStopReason = 'no-output-timeout';
           if (abortController.value) abortController.value.abort(new DOMException('生成超时，请重试或调整超时时间', 'AbortError'));
         }
       }, 1000);
     }
 
-    function stopGenTimer() { if (_genTimer) { clearInterval(_genTimer); _genTimer = null; } }
+    function stopGenTimer() { if (_genTimer) { clearInterval(_genTimer); _genTimer = null; } manualStopAvailable.value = false; }
 
     function normalizeChapterImageTags(content) {
       if (!imageGenEnabled.value || !imageGenKey.value) return content || '';
@@ -37097,11 +37113,12 @@ function getWritingModelLabel() {
         if (parentSignal.aborted) relayAbort();
         else parentSignal.addEventListener('abort', relayAbort, { once: true });
       }
-      const timeoutId = setTimeout(() => {
+      const waitIndefinitely = _activeGenerationRun && _activeGenerationRun.controller?.signal === parentSignal ? _activeGenerationRun.waitIndefinitely : settings.value.waitIndefinitely === true;
+      const timeoutId = waitIndefinitely ? null : setTimeout(() => {
         try { localController.abort(new DOMException('白鸟推演资料卡预检超时', 'AbortError')); } catch { localController.abort(); }
       }, 90000);
       try {
-        const result = await fetchAdapterCompletion(Object.assign({}, request, { url:request.url || url }), preflightMessages, { stream:true, temperature:0.2, maxTokens:2200, signal:localController.signal, onUsage:writingUsageSinks.get(parentSignal) });
+        const result = await fetchAdapterCompletion(Object.assign({}, request, { url:request.url || url }), preflightMessages, { stream:true, temperature:0.2, maxTokens:2200, signal:localController.signal, waitIndefinitely, onUsage:writingUsageSinks.get(parentSignal) });
         const raw = getSnowwingCotRawForValidation(result.text || '')
           || getSnowwingCotRawForValidation(result.nativeThinking || '')
           || getSnowwingCotRawForValidation(result.thinking || '');
@@ -37284,6 +37301,7 @@ function getWritingModelLabel() {
         total: Math.max(1, Number(count) || 1),
         betweenTimer: null,
         stopRequested: false,
+        waitIndefinitely: settings.value.waitIndefinitely === true,
         controller,
         options
       };
@@ -37292,6 +37310,7 @@ function getWritingModelLabel() {
       _remainingCount = run.remaining;
       _generationStopReason = '';
       isGenerating.value = true;
+      if (run.waitIndefinitely) startGenTimer();
       // 每轮只定位一次到生成卡片开头；流式内容增长期间保持用户阅读位置不动。
       scrollGenerationStatusToStart();
       return run;
@@ -37903,7 +37922,7 @@ function getWritingModelLabel() {
             showToast('首轮正文未达到 ' + lengthContract.targetWords + ' 字，二轮补充失败，已保留首轮内容', 'warning');
           }
         }
-        stopGenTimer();
+        if (!run.waitIndefinitely) stopGenTimer();
         const targetChapterNo = Math.max(1, Number(runOptions.currentChapterNo) || (visibleChapters.value.length + 1));
         const p = parseChapter(fullText, { chapterNo: targetChapterNo });
         if (!p.thinking && generationCot) p.thinking = generationCot;
@@ -38404,7 +38423,7 @@ function getWritingModelLabel() {
       })
       .then(async result => {
         assertGenerationRunCurrent(run.id);
-        stopGenTimer();
+        if (!run.waitIndefinitely) stopGenTimer();
         let cleanNext = cleanAIResponse(typeof result === 'string' ? result : result?.text || '');
         let resultFinishReason = typeof result === 'object' ? (result?.finishReason || '') : '';
         let resultTruncated = typeof result === 'object' && result?.truncated === true;
@@ -40128,6 +40147,7 @@ function getWritingModelLabel() {
       {tab:'auxiliary',target:'settings-search-auto-comment',title:'评论自动跟随生成',keywords:'自动评论 自动书评 关闭自动评论 写完生成评论 正文之后 自动跟随 评论跟随 评论开关 生成后点评 紧接生成 auto comment'},
       {tab:'auxiliary',target:'settings-search-comment-count',title:'每章模拟评论数量',keywords:'书评数量 读者评论条数 自动评论数量 评论几条 读者人数 评论条数 点评数量 零条 0条 不生成评论 comment count pinglun shuliang'},
       {tab:'auxiliary',target:'settings-search-stream',title:'流式输出',keywords:'关闭流式 非流式 请求方式 边写边显示 逐字显示 实时输出 一次性返回 流式开关 stream streaming shuchu'},
+      {tab:'auxiliary',target:'settings-search-infinite-wait',title:'无限等待',keywords:'超时 停止 手动终止 等待 不中断 一直等 timeout infinite wait'},
       {tab:'auxiliary',target:'settings-search-timeout',title:'首字超时',keywords:'等待 首次输出 无响应 超时秒数 时间 等待时间 首字等待 超时时间 不出字 没反应 卡住 一直转圈 响应时间 秒数 timeout first token shouzi chaoshi'},
       {tab:'auxiliary',target:'settings-search-thinking',title:'显示思维链',keywords:'推理过程 思考过程 思维过程 思考显示 隐藏思考 推理可见 reasoning cot deepseek thinking sikao'},
       {tab:'auxiliary',target:'settings-search-token-usage',title:'显示 Token 用量',keywords:'输入 输出 缓存命中 用量 消耗 花费 费用统计 输入输出 缓存用量 令牌 token统计 usage shujuliang'},
@@ -43230,7 +43250,7 @@ function getWritingModelLabel() {
       // ── Part 4: 生成引擎 ──
       isGenerating, isGeneratingSuggestion,
       streamContent, streamCotContent, streamNativeThinking, streamToolTimeline, streamCotActive, lastGenerationCot, lastGenerationNativeThinking, lastGenerationToolTimeline, abortController, interruptedContent, isInterrupted, interruptedIssue, interruptedCanContinue, interruptedThinkingText, interruptedThinkingOnly, interruptedBodyLooksLikeReasoning, copyInterruptedThinking, copyInterruptedBody,
-      genElapsed, genCharCount, genRate, genStalled, streamReasoningCharCount, reasoningHeavyNoBody,
+      genElapsed, genCharCount, genRate, genStalled, manualStopAvailable, generationWaitIndefinitely, streamReasoningCharCount, reasoningHeavyNoBody,
       startGeneration, discardInterrupted, saveInterruptedAsChapter, continueGeneration,
       priorityEnabled,priorityRequirement,priorityReviewBusy,composerCollapsed,togglePriorityRequirement,requestComposerAction, getBranchForkEnd, nextChapterPrompt, composerPromptRef, fullscreenInputRef, keepNextChapterPrompt, lastUsedNextChapterPrompt, saveNextChapterPromptPreference, reuseLastNextChapterPrompt, autosizeComposerPrompt, restoreComposerPromptCaret, clearNextChapterPrompt, wordCountTarget, generateCount,
       // ── Part 4: AI建议 ──

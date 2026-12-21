@@ -1,0 +1,294 @@
+{
+  "passed": true,
+  "mock": true,
+  "results": [
+    {
+      "name": "干净书库默认无限等待关闭且旧预设全关",
+      "ok": true,
+      "data": {
+        "wait": false,
+        "presets": [
+          {
+            "id": "rp2",
+            "on": false
+          },
+          {
+            "id": "rp3",
+            "on": false
+          },
+          {
+            "id": "rp4",
+            "on": false
+          },
+          {
+            "id": "rp5",
+            "on": false
+          },
+          {
+            "id": "rp_antirepeat",
+            "on": false
+          },
+          {
+            "id": "rp6",
+            "on": false
+          },
+          {
+            "id": "rp_anti_number_immersion",
+            "on": false
+          },
+          {
+            "id": "bp1",
+            "on": false
+          },
+          {
+            "id": "bp2",
+            "on": false
+          },
+          {
+            "id": "bp3",
+            "on": false
+          },
+          {
+            "id": "bp4",
+            "on": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "无限等待与正文手动终止 1280",
+      "ok": true,
+      "data": {
+        "active": true,
+        "calls": 1,
+        "aborted": false,
+        "height": 44,
+        "hit": true,
+        "overflow": false,
+        "preflightMs": 71
+      }
+    },
+    {
+      "name": "无限等待与正文手动终止 1024",
+      "ok": true,
+      "data": {
+        "active": true,
+        "calls": 1,
+        "aborted": false,
+        "height": 44,
+        "hit": true,
+        "overflow": false,
+        "preflightMs": 56.5
+      }
+    },
+    {
+      "name": "无限等待与正文手动终止 390",
+      "ok": true,
+      "data": {
+        "active": true,
+        "calls": 1,
+        "aborted": false,
+        "height": 44,
+        "hit": true,
+        "overflow": false,
+        "preflightMs": 42
+      }
+    },
+    {
+      "name": "无限等待与正文手动终止 320",
+      "ok": true,
+      "data": {
+        "active": true,
+        "calls": 1,
+        "aborted": false,
+        "height": 44,
+        "hit": true,
+        "overflow": false,
+        "preflightMs": 37.69999999925494
+      }
+    },
+    {
+      "name": "接口声明结束但保持连接时自动完成正文",
+      "ok": true,
+      "data": {
+        "active": false,
+        "canceled": true,
+        "chapters": 2,
+        "calls": 1
+      }
+    },
+    {
+      "name": "已收到正文再停顿仍等到手动终止并保留内容",
+      "ok": true,
+      "data": {
+        "preserved": true
+      }
+    },
+    {
+      "name": "当前请求的等待设置固定，关闭开关从下一请求生效",
+      "ok": true,
+      "data": {
+        "currentStillWaiting": true
+      }
+    },
+    {
+      "name": "正文结束后的摘要补录同样可以无限等待和手动停止",
+      "ok": true,
+      "data": {
+        "active": true,
+        "stop": true,
+        "calls": 2,
+        "aborted": false
+      }
+    },
+    {
+      "name": "无限等待遇网络断开仍结束，不自动重复请求",
+      "ok": true,
+      "data": {
+        "active": false,
+        "calls": 1
+      }
+    },
+    {
+      "name": "切书终止旧书等待，不把请求带入新书",
+      "ok": true,
+      "data": {
+        "active": false,
+        "aborted": true,
+        "book": "wait-other-book"
+      }
+    },
+    {
+      "name": "关闭无限等待恢复超时且不会自动重发",
+      "ok": true,
+      "data": {
+        "active": false,
+        "aborted": true,
+        "calls": 1
+      }
+    },
+    {
+      "name": "新开关位置、44px和保存恢复不覆盖旧预设",
+      "ok": true,
+      "data": {
+        "adjacent": true,
+        "height": 46
+      }
+    },
+    {
+      "name": "无MOD空白角色和超长文本的卡片结构",
+      "ok": true,
+      "data": [
+        {
+          "width": 1280,
+          "dark": false,
+          "id": "blank",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 1280,
+          "dark": false,
+          "id": "long",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 1280,
+          "dark": true,
+          "id": "blank",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 1280,
+          "dark": true,
+          "id": "long",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 390,
+          "dark": false,
+          "id": "blank",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 390,
+          "dark": false,
+          "id": "long",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 390,
+          "dark": true,
+          "id": "blank",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 390,
+          "dark": true,
+          "id": "long",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 320,
+          "dark": false,
+          "id": "blank",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 320,
+          "dark": false,
+          "id": "long",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 320,
+          "dark": true,
+          "id": "blank",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        },
+        {
+          "width": 320,
+          "dark": true,
+          "id": "long",
+          "ratio": 1,
+          "siblings": true,
+          "overflow": false,
+          "mods": 0
+        }
+      ]
+    }
+  ],
+  "errors": []
+}

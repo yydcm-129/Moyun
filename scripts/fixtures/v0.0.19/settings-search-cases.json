@@ -68,5 +68,6 @@
   {"target":"image","queries":["画图","生图接口","画师预设","生图余额","图片缓存"]},
   {"target":"regen-retention","queries":["首次注入","快照保留","不保存","重生成请求快照"]},
   {"target":"image-worldbook","queries":["生图世界书","画面优先级","角色外貌一致性"]},
-  {"target":"image-templates","queries":["生图标签提取模板","立绘模板","封面模板"]}
+  {"target":"image-templates","queries":["生图标签提取模板","立绘模板","封面模板"]},
+  { "target": "infinite-wait", "queries": ["无限等待", "手动终止", "不中断"] }
 ]

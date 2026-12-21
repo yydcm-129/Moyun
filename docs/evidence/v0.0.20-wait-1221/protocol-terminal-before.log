@@ -1,0 +1,11 @@
+node : DOMException [AbortError]: 完成后仍未退出
+所在位置 行:2 字符: 111
++ ... utEncoding; node scripts/ai-protocol-regression.cjs > .ui-check/proto ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (DOMException [AbortError]: 完成后仍未退出:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+    at new DOMException (node:internal/per_context/domexception:76:18)
+    at Timeout.<anonymous> (F:\yydcm129\codex 墨韵接手\Moyun\scripts\ai-protocol-regression.cjs:35:49)
+    at listOnTimeout (node:internal/timers:605:17)
+    at process.processTimers (node:internal/timers:541:7)
