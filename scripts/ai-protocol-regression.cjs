@@ -4,7 +4,7 @@ const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/
 const source=fs.readFileSync(path.join(__dirname,'../source/moyun.single.html'),'utf8');
 const section=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert.ok(i>=0&&j>i,'源码区段存在：'+a);return source.slice(i,j);};
 let responder,passed=0;const requests=[],notices=[];
-const c=vm.createContext({Response,ReadableStream,TextDecoder,TextEncoder,AbortController,DOMException,console,setTimeout,clearTimeout,
+const c=vm.createContext({performance,Response,ReadableStream,TextDecoder,TextEncoder,AbortController,DOMException,console,setTimeout,clearTimeout,
   normalizeNoOutputTimeout:()=>45,uid:()=> 'protocol-fixture-id',settings:{value:{}},connectionCredentials:{value:{}},showToast:(...a)=>notices.push(a),saveData:()=>{},
   fetch:async(url,opts)=>{requests.push({url,...opts});return responder(url,opts);},
   cleanAIResponse:t=>String(t).replace(/\x60{3}(?:json)?/g,'').trim(),
@@ -27,6 +27,35 @@ async function run(text,cfg=init(),size=7){responder=()=>wire(text,size);return 
 async function test(label,fn){await fn();passed++;console.log('PASS',label);}
 async function withSettings(settings,fn){const before={...c.settings.value};Object.assign(c.settings.value,settings);try{return await fn();}finally{c.settings.value=before;}}
 async function main(){
+ const writing = async (raw, options={})=>{
+  const setup={...init(),...options,trace:{parseMs:0}}, start=requests.length;
+  responder=()=>typeof raw==='string'?wire(raw,1):raw;
+  let text='';
+  try {const reply=await call('fetchAiAdapterResponse',setup);try{for await(const data of reply.writingEvents)text+=call('parseAdapterStreamEvent',data,setup.adapterId).text;}finally{reply.release();}}
+  catch(e){return {text,code:e.code,partial:e.partialText,calls:requests.length-start};}
+  return {text,calls:requests.length-start};
+ };
+ await test('正文分字节、多行、心跳、额外字段与完整 JSON 降级',async()=>{
+  const answer='她说：“我会来。” } ] 🌧️';
+  const msg=event({...chunk(answer),vendor:'extra'}).replace('"choices":','"choices":\r\ndata: ');
+  const normal=await writing(': ping\r\nid: 2\r\nretry: 10\r\n\r\ndata: heartbeat\n\n'+msg+'data: [DONE]\n');
+  assert.deepEqual(normal,{text:answer,calls:1});
+  assert.deepEqual(await writing(JSON.stringify({choices:[{message:{content:answer},finish_reason:'stop'}]},null,2)),normal);
+ });
+ await test('正文错误、提前关流、未知正文帧和截断保留之前的每个字，只有一次请求',async()=>{
+  for(const [line,code] of [['','stream-incomplete'],['data: {broken}\n','sse-json'],['data: {"choices":[\n','sse-json'],[event({error:{message:'限流',code:429}}),'api-payload'],[event({choices:[{delta:{mystery_text:'未识别'}}]}),'wire-format'],[event(chunk('','length')),'output-truncated'],[event(chunk('','content_filter')),'api-refusal']]){
+   const r=await writing(event(chunk('正文一'))+event(chunk('正文二'))+line);assert.equal(r.calls,1);assert.equal(r.text,'正文一正文二');assert.equal(r.code,code);
+  }
+ });
+ await test('无限等待遇到确定损坏的完整事件立即结束，取消底层流',async()=>{
+  let cancelled=false;
+  const r=await writing(new Response(new ReadableStream({start(s){s.enqueue(new TextEncoder().encode(event(chunk('保留'))+'data: {broken}\n\n'));},cancel(){cancelled=true;}})),{waitIndefinitely:true});
+  assert.equal(r.code,'sse-json');assert.equal(r.text,'保留');assert(cancelled);
+ });
+ await test('正文抗截断只抢救工具预览，不提交破损工具正文',async()=>{
+  const r=await writing(event(toolChunk('output_reply','{"content":"留住我'))+'data: [DONE]\n',{preventTruncation:true});
+  assert.equal(r.code,'reply-json');assert.equal(r.partial,'留住我');assert.equal(r.calls,1);
+ });
  await test('已完成响应收尾不再被无字超时误杀',()=>withSettings({waitIndefinitely:false},async()=>{
   c.normalizeNoOutputTimeout=()=>0.02;let canceled=false;
   responder=()=>new Response(new ReadableStream({start(s){s.enqueue(new TextEncoder().encode(event(chunk('完成正文','stop'))));},cancel(){canceled=true}}),{headers:{'content-type':'text/event-stream'}});
@@ -261,11 +290,12 @@ async function main(){
   responder=()=>new Response(new ReadableStream({start(s){s.enqueue(new TextEncoder().encode(event(toolChunk('output_reply','{"content":"预览'))));},pull(s){s.error(new TypeError('network failure'));}}));
   const before=requests.length;await assert.rejects((await call('fetchAiAdapterResponse',init())).text(),/network failure/);assert.equal(requests.length-before,1);
  }));
- await test('抗截断真正空回最多三次，第二次成功可恢复，思考空回不重试',()=>withSettings({preventTruncation:true},async()=>{
+ await test('抗截断空回及仅思考不重发，由用户决定是否再请求',()=>withSettings({preventTruncation:true},async()=>{
   for(const stream of [false,true]){
-   const before=requests.length;await assert.rejects(run(event(chunk('','stop')),init({},{stream})),e=>e.code==='empty-response');assert.equal(requests.length-before,3);
+   const before=requests.length;await assert.rejects(run(event(chunk('','stop')),init({},{stream})),e=>e.code==='empty-response');assert.equal(requests.length-before,1);
   }
   let count=0;responder=()=>wire(++count===1?event(chunk('','stop')):event(toolChunk('output_reply',json({content:'重试后正文'}))));
+  await assert.rejects(async()=>call('readAdapterResponse',await call('fetchAiAdapterResponse',init()),request,{stream:true}),e=>e.code==='empty-response');assert.equal(count,1);
   const result=await call('readAdapterResponse',await call('fetchAiAdapterResponse',init()),request,{stream:true});assert.equal(result.rawText,'重试后正文');assert.equal(count,2);
   const before=requests.length;await assert.rejects(run(event({choices:[{delta:{reasoning_content:'仅思考'},finish_reason:'stop'}]})),e=>e.code==='empty-response');assert.equal(requests.length-before,1);
  }));

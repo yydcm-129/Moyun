@@ -103,6 +103,7 @@ function runtime(options = {}) {
     staleCalls:[], markBodyContinuityStale:(chapter,no)=>scope.staleCalls.push({id:chapter.id,no}),
     getCleanWordCount:text => String(text).replace(/\s/g, '').length, buildDefaultChapterTitle:n => '第' + n + '章',
     uid:() => 'id-' + (++token), deepClone:value => JSON.parse(JSON.stringify(value)), showToast:()=>{}, saveData:()=>{},
+    saveWithFeedback:async reason=>scope.saveDataNow(reason), rememberChapterEdit:()=>{}, discardChapterEditDraft:ch=>{delete ch.tempContent; delete ch.tempTitle;},
     saveDataNow:async reason => { saves.push({ reason, novel:JSON.parse(JSON.stringify(scope.novel.value)), chapters:JSON.parse(JSON.stringify(chapters.value)) }); return true; },
     requireModuleRequest:key=>{requestModuleKeys.push(key);return { model:'mock' };}, fetchAdapterCompletion:options.fetch || (async()=>({ text:'【新内容开始】新增正文。【新内容结束】' })), getAdapterCompletionText:value => value.text, aiRawResponseHistory:[], rememberAiRawResponse:raw=>scope.aiRawResponseHistory.push({raw,at:Date.now()}),
     parseAiStructured:ctx.parseAiStructured,

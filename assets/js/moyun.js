@@ -71,6 +71,16 @@ const MOYUN_FIRST_RUN_GUIDE = Object.freeze({
 /* 网页更新公告：历史原文按发布日期从新到旧保留，新手说明不参与翻阅。 */
 const WEB_UPDATE_ANNOUNCEMENTS = Object.freeze([
   Object.freeze({
+    id: 'web-2026-12-27-1227-recovery', badge: '公测追加更新', title: '1227追加更新', publishedAt: '2026-12-27',
+    message: '接口异常时，墨韵会尽量保住已经写出的正文。',
+    sections: Object.freeze([
+      Object.freeze({key:'draft-1227',title:'写到一半也能接着写',body:'中断草稿按书和分支分别保留。可以继续生成、保存为章节，或主动重新生成。遇到接口格式错误不会自动重发。'}),
+      Object.freeze({key:'stream-1227',title:'接口兼容与耗时',body:'流式请求也能接收完整 JSON。多次异常时，可在连接详情单独选择非流式输出。开启用量显示可查看本轮耗时。复制错误日志可看到字数和保留状态，导出详细记录前请检查书稿隐私。'}),
+      Object.freeze({key:'image-1227',title:'站点密钥生图',body:'在生图设置中选择连接中心的站点和模型。STA1N 支持自动填写画师串、尺寸和引导值。请使用自己的站点密钥，按站点规则计费。'})
+    ]), acknowledge: '我知道了'
+  }),
+
+  Object.freeze({
     id: 'web-2026-12-18-1218-native-style-distiller', badge: '公测更新', title: '1218更新', publishedAt: '2026-12-18',
     message: '墨韵现在可以直接从书内喜欢的文字提炼写作风格，并把每一轮结果固定在各自的书里。文风蒸馏器 1.6 还支持导入外部范文。',
     sections: Object.freeze([
@@ -1254,16 +1264,29 @@ const DB = (() => {
       tx.onabort = () => fail(tx.error || new Error('书库分记录读取被中止'));
     });
   }
+  let recordCache = new Map();
+  function equalStoredValue(a,b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a)!==Array.isArray(b)) return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k) && equalStoredValue(a[k],b[k]));
+  }
   async function savePartitionedLibrary(db, library, revision, credentialsKey, credentials) {
     const storeRead = db.transaction('kv', 'readonly').objectStore('kv');
     const oldManifest = await new Promise((ok, fail) => { const r=storeRead.get(V20+'manifest');r.onsuccess=()=>ok(r.result||null);r.onerror=()=>fail(r.error); });
+    const nextRecords = new Map();
     const signatures = {}, books = [], records = [];
     const nextSnapshotReferences = new Map();
     const common = withoutKey(withoutKey(withoutKey(library, 'books'), 'chapters'), 'memoryLibrary');
     const addRecord = (key, value) => {
       const previous = oldManifest?.signatures?.[key];
-      const signature = storageSignature(value);
-      if (signature !== previous) records.push([key, value]);
+      // 每个章节只在内容变化时重新编码大段正文。对元数据仍逐字段检查，兼容旧书与插件。
+      const prior = recordCache.get(key);
+      const chapter = key.startsWith(V20+'chapter:');
+      const unchanged = chapter && prior && prior.signature === previous && equalStoredValue(value,prior.value);
+      const signature = unchanged ? previous : storageSignature(value);
+      if (signature !== previous || (chapter && prior && !unchanged)) records.push([key,value]);
+      if (chapter) nextRecords.set(key, {signature,value});
       signatures[key] = signature;
     };
     addRecord(V20+'common',common);
@@ -1294,24 +1317,34 @@ const DB = (() => {
     const manifest = {version:1,revision:Number(revision)||0,timestamp:Number(library.timestamp)||Date.now(),currentBookId:String(library.currentBookId||''),books,signatures};
     return new Promise((ok, fail) => {
       const tx=db.transaction('kv','readwrite'),store=tx.objectStore('kv');
-      tx.oncomplete=()=>{snapshotReferences.clear();for(const [key,value] of nextSnapshotReferences)snapshotReferences.set(key,value);partitionedSnapshotIds=new Map(books.map(row=>[String(row.id),new Set(row.regenIds)]));for(const key of [...hydratedSnapshotIds]){const [bookId,chapterId]=key.split('\u0000');if(!partitionedSnapshotIds.get(bookId)?.has(chapterId))hydratedSnapshotIds.delete(key);}ok('indexeddb');};
+      tx.oncomplete=()=>{recordCache = nextRecords; snapshotReferences.clear();for(const [key,value] of nextSnapshotReferences)snapshotReferences.set(key,value);partitionedSnapshotIds=new Map(books.map(row=>[String(row.id),new Set(row.regenIds)]));for(const key of [...hydratedSnapshotIds]){const [bookId,chapterId]=key.split('\u0000');if(!partitionedSnapshotIds.get(bookId)?.has(chapterId))hydratedSnapshotIds.delete(key);}ok('indexeddb');};
       tx.onerror=()=>fail(tx.error);tx.onabort=()=>fail(tx.error||new Error('书库分记录保存被中止'));
-      try {
-        store.put(credentials,credentialsKey);
-        // 首次迁移不覆盖原 library_v6；它保留为迁移前恢复副本。
-        for (const [key,value] of records) store.put(value,key);
-        for (const row of (oldManifest?.books || [])) {
-          const next=books.find(book=>book.id===row.id);
-          if (!next) { store.delete(storageKey('book',row.id));(row.chapterIds||[]).forEach(id=>{store.delete(storageKey('chapter',row.id,id));store.delete(storageKey('regen',row.id,id));});if(row.hasMemory){store.delete(storageKey('memory',row.id));(row.blockIds||[]).forEach(id=>store.delete(storageKey('block',row.id,id)));}continue; }
-          const chapters=new Set(next.chapterIds), blocks=new Set(next.blockIds);
-          (row.chapterIds||[]).filter(id=>!chapters.has(id)).forEach(id=>{store.delete(storageKey('chapter',row.id,id));store.delete(storageKey('regen',row.id,id));});
-          (row.regenIds||[]).filter(id=>!next.regenIds.includes(id)).forEach(id=>store.delete(storageKey('regen',row.id,id)));
-          (row.blockIds||[]).filter(id=>!blocks.has(id)).forEach(id=>store.delete(storageKey('block',row.id,id)));
-          if(row.hasMemory&&!next.hasMemory)store.delete(storageKey('memory',row.id));
+      // 读版本、比较和写入必须在同一个事务中，关页同样受保护。
+      const check = store.get('library_v6_revision');
+      check.onsuccess = () => {
+        const actual = Math.max(Number(check.result)||0,Number(oldManifest?.revision)||0);
+        if (actual >= revision) {
+          fail(Object.assign(Error('其他标签页刚刚保存了新内容'), {name:'LibraryConflict', revision:actual}));
+          tx.abort();
+          return;
         }
-        store.put(manifest,V20+'manifest');
-        store.put(String(revision),'library_v6_revision');
-      } catch(error) { try{tx.abort();}catch{} fail(error); }
+        try {
+          store.put(credentials,credentialsKey);
+          // 首次迁移不覆盖原 library_v6；它保留为迁移前恢复副本。
+          for (const [key,value] of records) store.put(value,key);
+          for (const row of (oldManifest?.books || [])) {
+            const next=books.find(book=>book.id===row.id);
+            if (!next) { store.delete(storageKey('book',row.id));(row.chapterIds||[]).forEach(id=>{store.delete(storageKey('chapter',row.id,id));store.delete(storageKey('regen',row.id,id));});if(row.hasMemory){store.delete(storageKey('memory',row.id));(row.blockIds||[]).forEach(id=>store.delete(storageKey('block',row.id,id)));}continue; }
+            const chapters=new Set(next.chapterIds), blocks=new Set(next.blockIds);
+            (row.chapterIds||[]).filter(id=>!chapters.has(id)).forEach(id=>{store.delete(storageKey('chapter',row.id,id));store.delete(storageKey('regen',row.id,id));});
+            (row.regenIds||[]).filter(id=>!next.regenIds.includes(id)).forEach(id=>store.delete(storageKey('regen',row.id,id)));
+            (row.blockIds||[]).filter(id=>!blocks.has(id)).forEach(id=>store.delete(storageKey('block',row.id,id)));
+            if(row.hasMemory&&!next.hasMemory)store.delete(storageKey('memory',row.id));
+          }
+          store.put(manifest,V20+'manifest');
+          store.put(String(revision),'library_v6_revision');
+        } catch(error) { try{tx.abort();}catch{} fail(error); }
+      };
     });
   }
   return {
@@ -1329,39 +1362,25 @@ const DB = (() => {
           const r = db.transaction('kv','readonly').objectStore('kv').get(key);
           r.onsuccess=()=>ok(selectValue(key,r.result));r.onerror=()=>fail(r.error);
         });
-      }, () => selectValue(key, null));
+      });
       return openDB().then(db => new Promise((ok, fail) => {
         const r = db.transaction('kv','readonly').objectStore('kv').get(key);
         r.onsuccess = () => ok(options?.strict ? r.result : selectValue(key, r.result));
         r.onerror = () => fail(r.error);
       })).catch(error => { if (options?.strict) throw error; return selectValue(key, null); });
     },
-    saveLibrary(library, revision, credentialsKey, credentials) {
-      return openDB().then(db => savePartitionedLibrary(db,library,revision,credentialsKey,credentials)).catch(async error => {
-        // 编程错误不能静默回退到小容量存储；正常写入传入已脱离 Vue Proxy 的完整快照。
-        if (error?.name === 'DataCloneError') throw error;
-        // 回退文件也必须完整；只补未加载的请求，不恢复作者刚刚明确删除的快照。
-        const pending=(library.books||[]).flatMap(book=>(book.chapters||[]).filter(chapter=>!chapter.regenSnapshot&&partitionedSnapshotIds.get(String(book.id))?.has(String(chapter.id))&&!hydratedSnapshotIds.has(String(book.id)+'\u0000'+String(chapter.id))).map(chapter=>({book,chapter})));
-        if(pending.length){
-          const stored=await readPartitionedLibrary(await openDB());
-          for(const {book,chapter} of pending){const snapshot=stored?.books.find(row=>String(row.id)===String(book.id))?.chapters.find(row=>String(row.id)===String(chapter.id))?.regenSnapshot;if(!snapshot)throw error;chapter.regenSnapshot=snapshot;}
-        }
-        localStorage.setItem('_nw6_' + credentialsKey, credentials);
-        // 库与 revision 同处一个 JSON，setItem 成功才算落盘。
-        localStorage.setItem('_nw6_library_v6', JSON.stringify(library));
-        return 'localStorage';
-      }).then(backend => {
-        if (backend === 'indexeddb') {
-          try {
-            const old = parseLibrary(readFallback('library_v6'));
-            if (old && !isNewer(old, library)) {
-              localStorage.removeItem('_nw6_library_v6');
-              localStorage.removeItem('_nw6_library_v6_revision');
-            }
-          } catch {}
-        }
-        return backend;
-      });
+    async saveLibrary(library, revision, credentialsKey, credentials) {
+      const backend = await savePartitionedLibrary(await openDB(), library, revision, credentialsKey, credentials);
+      // 仅在旧版临时书库已参与加载并成功落库后清除旧记录。
+      const old = parseLibrary(readFallback('library_v6'));
+      if (old && !isNewer(old,library)) {
+        try {
+          localStorage.removeItem('_nw6_library_v6');
+          localStorage.removeItem('_nw6_library_v6_revision');
+        } catch (error) { console.warn('[Storage] 旧记录清理失败',error.name); }
+      }
+      return backend;
+
     },
     delete(key) {
       return openDB().then(db => new Promise((ok, fail) => {
@@ -1406,6 +1425,18 @@ const ErrorLog = (() => {
     const number = Number(value);
     return Number.isFinite(number) && number >= 0 ? Math.min(max, Math.floor(number)) : null;
   }
+  // 可复制的诊断只接受枚举和数字，服务返回原文只进用户主动导出的详细记录。
+  function writingFields(row) {
+    if (!/^id_\d{10,16}_[a-z0-9]{1,12}$/.test(row.traceId || '')) return {};
+    const fields={traceId:row.traceId};
+    if (row.writing) {
+      const w=row.writing, safe={continued:!!w.continued, streaming:!!w.streaming, retained:!!w.retained, saved:!!w.saved};
+      safe.failure=['format','incomplete','refused','empty','network','timeout','save','api'].includes(w.failure)?w.failure:'api';
+      for (const key of ['elapsed','received','prepare','response','thinking','output','parse','save','supplement','summary','firstText']) safe[key]=boundedNumber(w[key]);
+      fields.writing=safe;
+    }
+    return fields;
+  }
   function sanitizeEntry(row) {
     if (!row || typeof row !== 'object') return null;
     const kind = String(row.kind || '');
@@ -1415,7 +1446,7 @@ const ErrorLog = (() => {
     const code = typeof row.code === 'string' && /^MYE-[A-Z0-9_]+-[a-z0-9]+-[a-z0-9]{1,4}$/.test(row.code) ? row.code : '';
     if (!code) return null;
     const status = boundedNumber(row.status, 599);
-    return { code, kind, at:new Date(at).toISOString(), module:moduleName,
+    return { ...writingFields(row), code, kind, at:new Date(at).toISOString(), module:moduleName,
       inputChars:boundedNumber(row.inputChars), requestChars:boundedNumber(row.requestChars),
       line:boundedNumber(row.line,100000000), column:boundedNumber(row.column,100000000),
       elapsedMs:boundedNumber(row.elapsedMs, 86400000), status:status && status >= 100 ? status : null,
@@ -1451,7 +1482,7 @@ const ErrorLog = (() => {
       const elapsedMs = boundedNumber(event.elapsedMs, 86400000);
       const id = now.toString(36) + '-' + (++serial).toString(36);
       const diagnostic = event.diagnostic || (event.message || event.error ? cleanDiagnostic({input:{...recentInput},actions:[...actions],error:errorInfo(event.error || event.message)}) : null);
-      entries.unshift({ code:'MYE-' + kind + '-' + id, kind, at:new Date(now).toISOString(), module:moduleName,
+      entries.unshift({ ...writingFields(event), code:'MYE-' + kind + '-' + id, kind, at:new Date(now).toISOString(), module:moduleName,
         inputChars, requestChars, line, column, elapsedMs, status:status && status >= 100 ? status : null, count:1,
         ...(diagnostic ? {hasDiagnostic:true} : {}), ...(event.apiStatus ? {apiStatus:boundedNumber(event.apiStatus,599)} : {}) });
       const code = entries[0].code, removed = entries.splice(LIMIT);
@@ -1527,7 +1558,7 @@ const ErrorLog = (() => {
     const kind = effectiveStatus ? 'HTTP_' + effectiveStatus : error?.name === 'TimeoutError' ? 'TIMEOUT' : error?.code ? 'API' : 'NETWORK';
     const diagnostic = cleanDiagnostic({...context.diagnostic,actions:[...new Set([...context.diagnostic.actions,...actions])].slice(-30),response:{...context.diagnostic.response,bodyText:context.chunks.join('')},
       endedAt:new Date().toISOString(),error:errorInfo(error)},context.secrets);
-    await record({kind,module:context.module,status,apiStatus:effectiveStatus,elapsedMs:performance.now()-context.started,
+    await record({traceId:context.diagnostic.request.traceId,kind,module:context.module,status,apiStatus:effectiveStatus,elapsedMs:performance.now()-context.started,
       inputChars:context.diagnostic.input.chars,requestChars:context.diagnostic.request.bodyText?.length,diagnostic});
   }
   async function failResponse(response, error) {
@@ -1538,7 +1569,8 @@ const ErrorLog = (() => {
   async function exportRows(codes) {
     await ready; await writeQueue;
     const selected = codes ? new Set(codes) : null;
-    const logs = await Promise.all(snapshot().filter(row => !selected || selected.has(row.code)).map(async row => {
+    const linked = new Set(entries.filter(row=>selected?.has(row.code) && row.traceId).map(row=>row.traceId));
+    const logs = await Promise.all(snapshot().filter(row => !selected || selected.has(row.code) || linked.has(row.traceId)).map(async row => {
       let diagnostic = unsavedDetails.get(row.code) || null;
       if (!diagnostic && row.hasDiagnostic) { try { diagnostic = await DB.get(DETAIL_PREFIX + row.code, {strict:true}); } catch { storageFailed = true; } }
       return {...row,diagnostic:diagnostic || null,...(!diagnostic ? {diagnosticNote:'此记录没有完整原文；旧版未采集或本机诊断数据不可用，无法追溯补回。'} : {})};
@@ -1632,13 +1664,31 @@ const ImageStore = (() => {
         tx.onabort = () => fail(tx.error || new Error('图片保存事务中止'));
       })).catch(e => { console.warn('[ImageStore] save failed:', e); if (options.strict) throw new Error('图片保存失败，请释放存储空间后重试'); });
     },
-    delete(key) {
-      return openDB().then(db => {
-        db.transaction(STORE, 'readwrite').objectStore(STORE).delete(key);
-      }).catch(() => {});
+    async delete(key) {
+      const db = await openDB();
+      return new Promise((resolve,reject) => {
+        const tx = db.transaction(STORE,'readwrite');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error || Error('清理图片失败'));
+        tx.objectStore(STORE).delete(key);
+      });
+    },
+    async removeBookImages(bookId, ids = null) {
+      const db = await openDB();
+      const prefix = 'img_v17_' + encodeURIComponent(bookId) + ':';
+      return new Promise((resolve,reject)=>{
+        const tx = db.transaction(STORE,'readwrite');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error || Error('清理图片失败'));
+        const store = tx.objectStore(STORE);
+        for (const range of ids ? ids.map(id=>prefix+encodeURIComponent(id)+':') : [prefix]) {
+          store.delete(IDBKeyRange.bound(range,range+'\uffff'));
+        }
+      });
     },
     async exportBook(bookId, chapterIds = []) {
       const prefix = 'img_v17_' + encodeURIComponent(String(bookId || 'book')) + ':';
+      const allowed = new Set(chapterIds.map(id => encodeURIComponent(String(id))));
       const legacyPrefixes = chapterIds.filter(Boolean).map(id => 'img_' + id + '_');
       const db = await openDB();
       return new Promise((resolve, reject) => {
@@ -1648,7 +1698,7 @@ const ImageStore = (() => {
           const cursor = request.result;
           if (!cursor) { resolve(out); return; }
           const key = String(cursor.key);
-          if (key.startsWith(prefix) || legacyPrefixes.some(p => key.startsWith(p))) out[key] = cursor.value;
+          if ((key.startsWith(prefix) && allowed.has(key.split(':')[1])) || legacyPrefixes.some(p => key.startsWith(p))) out[key] = cursor.value;
           cursor.continue();
         };
         request.onerror = () => reject(new Error('图片备份读取失败'));
@@ -4630,6 +4680,14 @@ const moyunApp = createApp({
     const expandedModuleRouteKey = ref('writing');
     let connectionProfileDraftBaseline = '';
 
+    const streamFailures = new Map();
+    async function setConnectionStreaming(id, stream) {
+      const profile=getConnectionProfile(id);
+      if (!profile) return;
+      profile.requestOptions={...profile.requestOptions,stream};
+      streamFailures.delete(id);
+      await saveWithFeedback('保存连接输出方式',stream?'已跟随全局流式开关':'此连接将使用非流式输出');
+    }
     function getConnectionProfile(profileId) {
       return connectionCenter.value.profiles.find(profile => profile.id === String(profileId || '')) || null;
     }
@@ -6888,10 +6946,10 @@ const moyunApp = createApp({
     /* Toast 通知 */
     const toast = ref({ show: false, message: '', type: 'info' });
     let _toastTimer = null;
-    function showToast(msg, type = 'info', persistent = false) {
+    function showToast(msg, type = 'info', persistent = false, details = {}) {
       clearTimeout(_toastTimer);
       toast.value = { show: true, message: msg, type };
-      if (type === 'error') ErrorLog.record({ kind:'APP', module:'应用提示', message:String(msg || '') });
+      if (type === 'error') ErrorLog.record({ ...details, kind:'APP', module:'应用提示', message:String(msg || '') });
       // 中文注释：错误与警告按长度延长停留（上限 8 秒），给用户读完的时间；其余类型保持 2.5 秒。
       const duration = (type === 'error' || type === 'warn' || type === 'warning') ? Math.min(8000, 2500 + String(msg || '').length * 40) : 2500;
       if (!persistent) _toastTimer = setTimeout(() => { toast.value.show = false; }, duration);
@@ -6907,9 +6965,24 @@ const moyunApp = createApp({
       }
       finally { errorLogStorageFailed.value = !ErrorLog.isStorageAvailable(); errorLogLoading.value = false; }
     }
+    function writingTimingText(w) {
+      const ms = value => value == null ? '未提供' : value+'ms';
+      return ['请求准备 '+ms(w.prepare), '等待响应头 '+ms(w.response), '发出至首字 '+ms(w.firstText), '模型思考 '+ms(w.thinking),
+        '正文输出 '+ms(w.output), '本地解析 '+ms(w.parse), '保存 '+ms(w.save), '补写 '+ms(w.supplement), '摘要 '+ms(w.summary)].join(' · ');
+    }
+    function writingLogLines(row) {
+      const w=row.writing, result=row.traceId ? ['关联请求：'+row.traceId] : [];
+      if (!w) return result;
+      const failure={format:'数据解析异常',incomplete:'正文未完整结束',refused:'接口拒绝输出',empty:'接口没有返回正文',network:'网络中断',timeout:'等待超时',save:'本地保存失败',api:'接口返回错误'}[w.failure];
+      return [...result,'错误类型：'+(w.streaming?'流式':'非流式')+failure,'所属功能：'+(w.continued?'正文续写':'正文生成'),
+        '已等待时间：'+(w.elapsed/1000).toFixed(2)+'秒','已接收正文：'+w.received+'字','异常原因：'+(w.failure==='format'?'接口返回非标准或损坏的数据':failure),
+        '正文状态：'+(w.saved?'已保留':w.retained?'仅确认本页保留，请导出':'未接收正文'),
+        '建议操作：'+(w.retained&&!w.saved?'立即导出备份':w.streaming&&['format','incomplete'].includes(w.failure)?'切换非流式输出':w.retained?'核对草稿后继续生成':'检查接口状态和设置'),writingTimingText(w)];
+    }
     function formatErrorLogRows(rows) {
       return ['墨韵错误日志（不含书稿、提示词、密钥、错误原文、堆栈或请求地址）', ...rows.map(row => [
         '错误代码：' + row.code,
+          ...writingLogLines(row),
         '时间：' + new Date(row.at).toLocaleString(),
         '类别：' + row.kind,
         '模块：' + row.module,
@@ -8943,15 +9016,17 @@ function copyLastChapterContextText() {
         const {chapters:bookChapters, ...data} = book;
         return Object.assign(snap(data), {chapters:snapChapters(bookChapters)});
       });
+      const bookCopies = snapBooks(books.value);
+      const currentCopy = bookCopies.find(book=>book.id===currentBookId.value);
       return {
         version: 6,
         timestamp: Date.now(),
         // 核心数据
         memoryLibrary:snap(memoryLibrary.value), lastWritingUsage:snap(lastWritingUsage.value),
         novel: snap(novel.value),
-        chapters: snapChapters(chapters.value),
+        chapters: currentCopy?.chapters || snapChapters(chapters.value),
         characters: snap(structuredCharacters.value),
-        books: snapBooks(books.value),
+        books: bookCopies,
         currentBookId: currentBookId.value,
         settings: snap(settings.value),
         // 凭据只保存到独立私有 DB key，普通库快照与导出数据不携带 API Key。
@@ -8997,6 +9072,7 @@ function copyLastChapterContextText() {
         // 生图
         imageGenEnabled: imageGenEnabled.value, naiCallMode: naiCallMode.value, coverImage: coverImage.value,
         imageGenKey: imageGenKey.value,
+        imageSite: { ...imageSite.value },
         imagePromptTemplate: imagePromptTemplate.value,
         avatarPromptTemplate: avatarPromptTemplate.value,
         imageSize: imageSize.value,
@@ -9035,6 +9111,20 @@ function copyLastChapterContextText() {
       }
     }
 
+    const pendingChapterEdits = new Map();
+    function rememberChapterEdit(chapter) {
+      pendingChapterEdits.set(currentBookId.value + ':' + chapter.id, requestedLibraryWrite + 1);
+    }
+    async function saveWithFeedback(reason, message, removedImages) {
+      const bookId = currentBookId.value;
+      if (!await saveDataNow(reason)) return false;
+      if (removedImages) {
+        try { await ImageStore.removeBookImages(bookId,removedImages); }
+        catch { showToast('正文已删除，部分本机图片清理失败','warning');return true; }
+      }
+      if (bookId === currentBookId.value) showToast(message,'success');
+      return true;
+    }
     function saveEmergencyBackup(library, reason = '紧急备份') {
       try {
         const currentBook = (library.books || []).find(b => b.id === library.currentBookId) || {};
@@ -9043,7 +9133,7 @@ function copyLastChapterContextText() {
         const backupStartIndex = Math.max(0, currentChapters.length - 3);
         const lastChapters = currentChapters.flatMap((c, storageIndex) => {
           // 编辑早期章节时，关页兜底也要带上这份草稿；不能只抢救最后三章。
-          if (storageIndex < backupStartIndex && !c.isEditing) return [];
+          if (storageIndex < backupStartIndex && !c.isEditing && !pendingChapterEdits.has(library.currentBookId + ':' + c.id)) return [];
           return {
             id: c.id, title: c.title, summary: c.summary || '', content: c.content || '', wordCount: c.wordCount || 0,
             ...(c.isEditing ? {tempTitle:c.tempTitle, tempContent:c.tempContent, tempStoryTime:c.tempStoryTime} : {}),
@@ -9324,6 +9414,7 @@ function copyLastChapterContextText() {
     // 每个标签都持有整份内存状态并整本覆盖写库，谁后写谁赢，另一个标签的全部改动会被静默抹掉。
     // 写前拿一个轻量 revision key 比对（读整库太贵）：发现对方写过就停下来问用户，而不是闷头覆盖。
     const LIBRARY_REVISION_DB_KEY = 'library_v6_revision';
+    let skipClosingWrite = false;
     let _lastKnownLibraryRevision = 0;
     let _libraryConflictPromptAt = 0;
     let _overwriteRemoteLibraryOnce = false;
@@ -9376,7 +9467,7 @@ function copyLastChapterContextText() {
 
     function promptLibraryWriteConflict(library, remoteRevision, reason) {
       // 本页内容先落应急备份：选「保留对方」刷新后，加载时的兜底合并能把它捞回来。
-      saveEmergencyBackup(library, '多标签写入冲突暂存');
+      const emergency = saveEmergencyBackup(library, '多标签写入冲突暂存');
       // 用户可能直接关掉这个弹窗，那之后每次保存都会被挡住。不能就此永久静默，隔一分钟要再提醒一次；
       // 当前已有别的弹窗时也先让位，不去打断用户手上的操作。
       const now = Date.now();
@@ -9387,12 +9478,12 @@ function copyLastChapterContextText() {
         message: '同一浏览器里还有一个墨韵页面保存过存档（对方第 ' + remoteRevision + ' 次写入，本页基于第 ' + _lastKnownLibraryRevision + ' 次）。为免两边整本互相覆盖，本次「' + reason + '」已暂停写入。',
         impactLines: [
           '以本页为准：用本页当前内容覆盖对方保存的改动',
-          '保留对方：刷新本页读取最新存档，本页未保存内容已存入应急备份，刷新后可恢复',
+          emergency ? '保留对方：刷新读取最新存档。仅近期章节和本页编辑的章节有应急副本，其他改动请先导出。' : '应急备份失败。请先取消并导出全量备份，避免丢失本页修改。',
           '拿不准就先取消，用「导出 JSON → 全量备份」留档'
         ],
         choices: [
           { id: 'mine', label: '以本页为准覆盖' },
-          { id: 'theirs', label: '保留对方并刷新本页', tone: 'danger' }
+          ...(emergency ? [{ id: 'theirs', label: '保留对方并刷新本页', tone: 'danger' }] : [])
         ]
       }, (actionId) => {
         if (actionId === 'mine') {
@@ -9400,6 +9491,11 @@ function copyLastChapterContextText() {
           _overwriteRemoteLibraryOnce = true;
           persistLibraryNow('用户选择以本页为准覆盖');
         } else if (actionId === 'theirs') {
+          const backup = readEmergencyBackupRecord(emergency.storageKey);
+          if (!backup || backup.backupToken !== emergency.backupToken) {
+            showToast('应急副本已变化，请先导出当前内容','error');return;
+          }
+          skipClosingWrite = true;
           location.reload();
         }
       });
@@ -9452,8 +9548,9 @@ function copyLastChapterContextText() {
         showToast('存档保护模式：加载失败期间已停止写入，请先导出备份或刷新重试', 'error');
         return false;
       }
+      let library;
       try {
-        const library = buildLibrarySnapshot();
+        library = buildLibrarySnapshot();
         const remoteRevision = await readStoredLibraryRevision();
         if (remoteRevision > _lastKnownLibraryRevision && !_overwriteRemoteLibraryOnce) {
           promptLibraryWriteConflict(library, remoteRevision, reason);
@@ -9468,11 +9565,19 @@ function copyLastChapterContextText() {
         _lastKnownLibraryRevision = nextRevision;
         _overwriteRemoteLibraryOnce = false;
         completedLibraryWrite = Math.max(completedLibraryWrite, writeVersion);
+        if (typeof pendingChapterEdits !== 'undefined') {
+          for (const [key, version] of pendingChapterEdits) if (version <= writeVersion) pendingChapterEdits.delete(key);
+        }
         completedSaveRevision += 1;
         console.log('[Save] saved:', reason, library.chapters.length + '章');
         clearEmergencyBackup(backupRef?.backupToken || '', library.currentBookId);
         return true;
       } catch (e) {
+        if (e.name === 'LibraryConflict') {
+          _overwriteRemoteLibraryOnce = false;
+          promptLibraryWriteConflict(library,e.revision,reason);
+          return false;
+        }
         console.error('[Save] failed:', reason, e);
         notifyLibrarySaveFailure(e);
         return false;
@@ -9811,6 +9916,7 @@ function copyLastChapterContextText() {
           // 生图
           if (data.imageGenEnabled !== undefined) imageGenEnabled.value = data.imageGenEnabled;
           if (data.imageGenKey) imageGenKey.value = data.imageGenKey;
+          if (data.imageSite?.profileId) imageSite.value = {profileId:String(data.imageSite.profileId),model:String(data.imageSite.model||'')};
           // v0.0.13 req3：默认渠道已是「增强」(rphub)；旧存档只要显式记录过渠道（包括 canary）都视为用户选择，按原值恢复。
           if (data.naiCallMode === 'canary' || data.naiCallMode === 'rphub') naiCallMode.value = data.naiCallMode;
           if (data.coverImage) coverImage.value = data.coverImage;
@@ -10356,7 +10462,7 @@ function copyLastChapterContextText() {
         impactLines: [
           '章节 ' + chapterCount + ' 章（含全部分支）、存档字数约 ' + (Number(book.wordCount) || 0) + ' 字',
           '角色：' + characterCount + ' 个' + (modCount ? '；MOD：' + modCount + ' 个（含其私有数据）' : ''),
-          '暗线计划、总结、细纲与快照关联将一并失效'
+          '暗线计划、总结、细纲与本机书籍快照和本书图片将一并删除'
         ]
       }, () => {
         books.value = books.value.filter(b => b.id !== id);
@@ -10364,7 +10470,14 @@ function copyLastChapterContextText() {
           if (books.value.length > 0) loadBook(books.value[0].id);
           else { const nid = createNewBook(); loadBook(nid); }
         }
-        saveData(); showToast('已删除《' + (String(book.title || '').trim() || '未命名书籍') + '》', 'success');
+        saveDataNow('删除书籍').then(async ok=>{
+          if (!ok) return;
+          try {
+            await Promise.all([SnapshotDB.removeBook(id), ImageStore.removeBookImages(id)]);
+            clearEmergencyBackup('', id);
+            showToast('已删除《'+(book.title||'未命名书籍')+'》','success');
+          } catch { showToast('书籍已删除，部分本机快照或图片清理失败','warning'); }
+        });
       });
     }
 
@@ -11066,66 +11179,88 @@ function copyLastChapterContextText() {
     }
 
     function aiTransportError(message, code, partialText = '') { return Object.assign(new Error(message), { code, partialText, retryable:false }); }
-    async function* readAiWirePayloads(response, signal, onActivity = () => {}) {
-      if (!response.body) throw aiTransportError('API 没有返回响应体', 'empty-body');
-      const reader = response.body.getReader(), decoder = new TextDecoder();
-      const cancelRead = () => { reader.cancel().catch(() => {}); };
-      signal?.addEventListener('abort', cancelRead, {once:true});
-      let buffer = '', eventLines = [], mode = '', ended = false, completionTimer; const queue = [];
-      function dispatch() {
-        if (!eventLines.length) return; const raw = eventLines.join('\n'); eventLines = [];
-        if (raw.trim() === '[DONE]') { ended = true; return; } if (!raw.trim()) return;
-        let data;
-        try { data = JSON.parse(raw); } catch { throw aiTransportError('API 流式事件 JSON 损坏，不能当成完整输出', 'sse-json'); }
-        queue.push(data);
-        // 部分兼容站返回停止原因后不发 [DONE]、也不关闭连接。结束后留一秒接收尾部用量，
-        // 到期只结束已完成的响应；没有收到停止原因时仍遵守用户的无限等待设置。
-        const completed = (Array.isArray(data?.choices) ? data.choices : []).some(choice => !!choice?.finish_reason)
-          || (Array.isArray(data?.candidates) ? data.candidates : []).some(candidate => !!candidate?.finishReason)
-          || data?.type === 'message_stop' || (data?.type === 'message_delta' && !!data.delta?.stop_reason);
-        if (completed && !completionTimer) completionTimer = setTimeout(() => { ended = true; cancelRead(); }, 1000);
+    async function* readAiWirePayloads(response, signal, onActivity = () => {}, trace) {
+      if (!response.body) throw aiTransportError('API 没有返回响应体','empty-body');
+      const reader=response.body.getReader(), decoder=new TextDecoder('utf-8',{fatal:true});
+      const cancelRead=()=>reader.cancel().catch(()=>{});
+      signal?.addEventListener('abort',cancelRead,{once:true});
+      let quoted=false, escaped=false;
+      const closers=[];
+      function decodeFrame(raw) {
+        // 只扫描新增部分。引号中的括号、转义和跨行字符串不属于 JSON 边界。
+        for (const ch of raw) {
+          if (escaped) { escaped=false; continue; }
+          if (quoted && ch==='\\') { escaped=true; continue; }
+          if (ch==='"') quoted=!quoted;
+          else if (!quoted) {
+            if (ch==='{' || ch==='[') closers.push(ch==='{'?'}':']');
+            if ((ch==='}' || ch===']') && closers.pop()!==ch) throw aiTransportError('接口 JSON 括号不匹配','sse-json');
+          }
+        }
+        pending+=raw;
+        if (closers.length || quoted) return;
+        try { const data=JSON.parse(pending); pending=''; return data; }
+        catch { throw aiTransportError('接口返回损坏的 JSON','sse-json'); }
       }
-      function line(value) {
-        if (ended) return;
-        if (!value.trim()) dispatch();
-        else if (value.startsWith('data:')) {
-          let complete = eventLines.join('\n').trim() === '[DONE]';
-          try { JSON.parse(eventLines.join('\n')); complete = true; } catch {}
-          if (complete) dispatch(); if (!ended) eventLines.push(value.slice(5).replace(/^ /, ''));
-        } else if (!/^(?:event:|id:|retry:|:)/.test(value)) throw aiTransportError('API 返回无法识别的流式数据', 'sse-line');
+      let buffer='', pending='', ended=false, completed=false, timer;
+      // 网络分包和事件分行各留一份尾部。先交出成功的帧，同包下一行损坏也能保住前文。
+      function* frame(line) {
+        const field=line.trimStart();
+        if (/^event:\s*error\s*$/i.test(field)) throw aiTransportError('接口返回错误事件','api-payload');
+        if (!field || /^(?:event|id|retry|x-[\w-]+|request_id|timestamp)?:/i.test(field)) return;
+        const sse=field.startsWith('data:');
+        const raw=sse ? field.slice(5).replace(/^ /,'') : line;
+        if (!raw.trim() || /^(?:ping|pong|heartbeat|keep[-_ ]?alive)$/i.test(raw.trim())) return;
+        if (raw.trim()==='[DONE]') { ended=true;return; }
+        if (!pending && !/^[\[{]/.test(raw.trimStart())) throw aiTransportError('接口返回无法识别的流式数据','sse-line');
+        const parseStart=trace ? performance.now() : 0;
+        const payload=decodeFrame(raw);
+        if (trace) trace.parseMs+=performance.now()-parseStart;
+        if (payload===undefined) return;
+        for (const data of Array.isArray(payload) ? payload : [payload]) {
+          if (!data || typeof data!=='object') throw aiTransportError('响应事件不是对象','wire-format');
+          if (!data.error && ['ping','heartbeat','keepalive'].includes(data.type)) continue;
+          if (!data.error && (data.success===false || ['error','response.failed'].includes(data.type) || Number(data.status)>=400 || Number(data.code)>=400) && !extractAiResponseErrorMessage(data)) throw aiTransportError('接口报告生成失败','api-payload');
+          if (data.type==='response.output_text.delta' && typeof data.delta==='string') data.choices=[{delta:{content:data.delta}}];
+          if (data.type==='response.incomplete') throw aiTransportError('接口标记正文不完整','output-truncated');
+          const finished=data.choices?.some?.(c=>c?.finish_reason) || data.candidates?.some?.(c=>c?.finishReason)
+            || data.type==='message_stop' || data.type==='response.completed' || data.delta?.stop_reason || data.stop_reason;
+          if (finished && !timer) {
+            completed=true;
+            timer=setTimeout(()=>{ended=true;cancelRead();},1000);
+          }
+          if (trace && (sse || data.choices?.[0]?.delta || data.type==='content_block_delta' || data.type==='response.output_text.delta')) trace.sse=true;
+          if (trace && !data.choices?.[0]?.delta && data.choices?.[0]?.message?.content) trace.completeMessage=true;
+          yield data;
+        }
       }
       try {
         while (!ended) {
-          if (signal?.aborted) throw signal.reason || new DOMException('请求已停止','AbortError');
-          const chunk = await reader.read();
+          if (signal?.aborted) throw signal.reason;
+          const chunk=await reader.read();
+          if (signal?.aborted) throw signal.reason;
+          let raw;
+          try { raw=decoder.decode(chunk.value,{stream:!chunk.done}); }
+          catch { throw aiTransportError('接口返回损坏的 UTF-8 字符','wire-format'); }
           onActivity();
-          if (signal?.aborted) throw signal.reason || new DOMException('请求已停止','AbortError');
-          const rawChunk = chunk.done ? decoder.decode() : decoder.decode(chunk.value, { stream:true });
-          if (typeof ErrorLog !== 'undefined') ErrorLog.appendResponse(response,rawChunk);
-          buffer += rawChunk;
-          if (!mode && buffer.trim()) {
-            const trimmed = buffer.trimStart();
-            if (/^[\[{]/.test(trimmed)) mode = 'json';
-            else if (/^(?:data:|event:|id:|retry:|:)/.test(trimmed)) mode = 'sse';
-            else if (trimmed.length > 32 || chunk.done) throw aiTransportError('API 响应既不是 JSON 也不是 SSE', 'wire-format');
+          if (typeof ErrorLog!=='undefined') ErrorLog.appendResponse(response,raw);
+          buffer+=raw;
+          const lines=buffer.split(/\r\n|\n|\r(?!$)/);
+          buffer=chunk.done?'':lines.pop();
+          for (const line of lines) {
+            if (ended) break;
+            yield* frame(line);
           }
-          if (mode === 'sse') {
-            const lines = buffer.split(/\r\n|\n|\r(?!$)/); buffer = lines.pop(); for (const value of lines) line(value);
-            if (chunk.done && !ended) { line(buffer.replace(/\r$/, '')); dispatch(); }
-            while (queue.length) yield queue.shift();
-          }
-          if (chunk.done) {
-            if (mode === 'json') {
-              let payload; try { payload = JSON.parse(buffer); } catch { throw aiTransportError('API 响应 JSON 不完整或格式错误', 'wire-json'); }
-              if (Array.isArray(payload)) { for (const value of payload) yield value; } else yield payload;
-            }
-            break;
-          }
+          if (chunk.done) break;
         }
+        if (pending) throw aiTransportError('接口返回的 JSON 损坏或不完整','sse-json');
+        if (trace?.sse && !ended && !completed && !trace.completeMessage) throw aiTransportError('连接在正文结束标记之前关闭','stream-incomplete');
       } catch (error) {
-        if (error?.name === 'TypeError') throw aiTransportError('网络连接中断，已收到的内容保留为预览：' + sanitizeApiErrorDetail(error.message), 'network-read');
+        if (error?.name==='TypeError') throw aiTransportError('网络连接中断：'+sanitizeApiErrorDetail(error.message),'network-read');
         throw error;
-      } finally { clearTimeout(completionTimer); signal?.removeEventListener('abort',cancelRead); try { await reader.cancel(); } catch {} reader.releaseLock(); }
+      } finally {
+        clearTimeout(timer);signal?.removeEventListener('abort',cancelRead);cancelRead();reader.releaseLock();
+      }
     }
     function assertAiWirePayload(data) {
       const message = extractAiResponseErrorMessage(data);
@@ -11142,7 +11277,7 @@ function copyLastChapterContextText() {
     // 在公共传输层恢复正文，所有模块共用。工具参数尾部缺少 JSON 闭合符时，
     // 尽量保留已经解码的 content；有普通/工具正文时，length/MAX_TOKENS 也可交付，
     // 只有没有可保留正文时才失败；拒绝和网络错误仍然失败。
-    function createReplyToolDecoder(adapterId) {
+    function createReplyToolDecoder(adapterId, strictWriting=false) {
       const calls=new Map(),plainState={};let plain='',emitted='',reasoning=false,base;
       function call(index,name,args,complete=false){
         const row=calls.get(index) || {name:'',args:''};
@@ -11218,6 +11353,7 @@ function copyLastChapterContextText() {
             let value;
             try{value=JSON.parse(raw);}catch{
               const preview=partial(raw);
+              if (strictWriting) throw aiTransportError('工具正文不完整，已保留可解析部分','reply-json',preview || plain);
               if(preview.trim()) text=preview;
               else if(!plain.trim())throw aiTransportError('抗截断工具参数不完整，且未收到可保留正文','reply-json');
             }
@@ -11248,23 +11384,38 @@ function copyLastChapterContextText() {
       const usageId = {};
       init.onUsage?.({}, usageId);
       const send = () => { if(typeof recordSentPrompt==='function')recordSentPrompt(init); touch(); return fetch(init.url, { method:'POST', headers:init.headers, body:JSON.stringify(init.body), signal:init.signal,
-        moyunDiagnostic:{adapter:init.adapterId,module:init.diagnosticModule,originalMessages:init.geminiTestInput ? init.wireMessages : undefined,
+        moyunDiagnostic:{traceId:init.trace?.id,adapter:init.adapterId,module:init.diagnosticModule,originalMessages:init.geminiTestInput ? init.wireMessages : undefined,
           switches:{geminiTestInput:!!init.geminiTestInput,preventTruncation:!!init.preventTruncation,waitForTestInput:!!init.waitForTestInput,waitIndefinitely:!!init.waitIndefinitely},attemptAt:new Date().toISOString()} }); };
       let response;
+      const trace = init.trace;
+      if (trace) trace.sent = Date.now();
       try { response = await send(); } catch (error) { cleanup(); throw error; }
+      if (trace) trace.headers = Date.now();
       if (!response.ok) { cleanup(); return response; }
       async function* decoded() {
         try {
-        for(let attempt=0;attempt<3;attempt++){
-          let finishReason = '', received = false, partialText = '';
-          const reply=init.preventTruncation ? createReplyToolDecoder(init.adapterId) : null;
-          for await (const data of readAiWirePayloads(response, init.signal)) {
+          {
+          let finishReason = '', hasOutput = false, received = false, partialText = '';
+          const reply=init.preventTruncation ? createReplyToolDecoder(init.adapterId,!!trace) : null;
+          for await (const data of readAiWirePayloads(response, init.signal, undefined, init.trace)) {
             received = true; finishReason = assertAiWirePayload(data) || finishReason;
             // 只把实际文字（含思考与工具文字）视为输出；SSE 心跳、角色名和空事件不刷新等待时间。
             const choice = data.choices?.[0], parts = data.candidates?.[0]?.content?.parts || data.content || [];
             const output = [parseAdapterStreamEvent(data, init.adapterId).text, extractNativeReasoningFromPayload(data), data.delta?.text, data.delta?.thinking, data.content_block?.text, data.content_block?.thinking, data.delta?.partial_json, ...(Array.isArray(parts) ? parts.flatMap(p => [p.text,p.thinking,p.functionCall ? JSON.stringify(p.functionCall.args) : '']) : []), ...(choice?.delta?.tool_calls || choice?.message?.tool_calls || []).map(t => t.function?.arguments)];
-            if (output.some(value => typeof value === 'string' && value.trim())) { touch(); if (typeof writingUsageSinks !== 'undefined' && writingUsageSinks.has(parentSignal) && typeof _lastChunk === 'number') _lastChunk = Date.now(); }
+            if (output.some(value => typeof value === 'string' && value.trim())) { hasOutput=true; touch(); if (typeof writingUsageSinks !== 'undefined' && writingUsageSinks.has(parentSignal) && typeof _lastChunk === 'number') _lastChunk = Date.now(); }
+            else if (trace && !reply && !finishReason) {
+              const metaKeys=['id','object','created','model','usage','usage_metadata','usageMetadata','system_fingerprint','metadata','type','timings','choices','candidates','message','delta','index','content_block','service_tier','request_id','ping','timestamp','event','status','prompt_filter_results','metrics'];
+              const unknown=!Object.keys(data).every(key=>metaKeys.includes(key));
+              if (unknown || (choice?.delta && Object.keys(choice.delta).some(k=>!['role','content','text','refusal','reasoning','reasoning_content','tool_calls','function_call','annotations'].includes(k))))
+                throw aiTransportError('接口返回无法识别的正文事件','wire-format');
+            }
             if (!reply && !init.stream) partialText = ['openai-chat','openai-compatible'].includes(init.adapterId) ? String(extractAiResponseParts(data).text || '') : extractAdapterText(data, init.adapterId);
+            if (trace) {
+              const thinking = extractNativeReasoningFromPayload(data) || data.delta?.thinking;
+              if (thinking) { trace.firstThought ??= Date.now(); trace.lastThought = Date.now(); }
+              const reported = data.timings?.thinking_ms ?? data.usage?.reasoning_time_ms;
+              if (Number.isFinite(reported) && reported >= 0) trace.thinkingMs = reported;
+            }
             const usage = extractAiUsage(data);
             if (usage && init.onUsage) init.onUsage(usage, usageId);
             // 模型已经结束后只收集尾部用量，不能再被较短的无字超时误杀。
@@ -11273,19 +11424,24 @@ function copyLastChapterContextText() {
           }
           const truncated=isAiFinishReasonTruncated(finishReason);
           // 普通请求继续严格拒绝被截断的完整结果；抗截断工具模式先解码并尽量保留已收到正文。
-          if (truncated && !reply) throw aiTransportError('AI 输出已达到长度上限；已收到的内容保留为预览，未当作完整结果保存', 'output-truncated', partialText);
-          if(reply?.empty()){
-            if(attempt===2)throw aiTransportError('抗截断请求连续返回空内容','empty-response');
-            if (typeof ErrorLog !== 'undefined') await ErrorLog.failResponse(response,aiTransportError('本次空内容响应将自动重试','empty-response'));
-            response=await send();if(!response.ok)throw await createApiResponseError(response,'API');continue;
+          if (trace && truncated && reply && !init.stream) {
+            const terminal=reply.finish(false)[0];
+            partialText=extractAdapterText(terminal,init.adapterId) || extractAiResponseParts(terminal).text || '';
           }
+          if (trace && !reply && !hasOutput) throw aiTransportError('接口没有返回正文，未重新请求','empty-response');
+          if (truncated && (!reply || trace)) throw aiTransportError('AI 输出已达到长度上限；已收到的内容保留为预览，未当作完整结果保存', 'output-truncated', partialText);
+            if(reply?.empty()) throw aiTransportError('本次响应没有正文，未自动重发','empty-response');
           if (!received) throw aiTransportError('API 未返回有效模型响应', 'empty-response');
           if(reply)for(const event of reply.finish(init.stream))yield event;
-          if(truncated && !reply) throw aiTransportError('AI 输出已达到长度上限；已收到的内容保留为预览，未当作完整结果保存', 'output-truncated', partialText);
+
           if (init.stream && typeof ErrorLog !== 'undefined') ErrorLog.finishResponse(response);
           return;
         }
         } catch (error) { if (typeof ErrorLog !== 'undefined') await ErrorLog.failResponse(response,error); throw error; }
+      }
+      if (init.stream && trace) {
+        // 正文直接消费已解析的对象，避免把每个事件再编码成 SSE 后二次解析。
+        return {ok:true, writingEvents:decoded(), release:cleanup, preservedTool:!!init.preventTruncation};
       }
       if (init.stream) {
         const iterator = decoded(), encoder = new TextEncoder();
@@ -11314,7 +11470,7 @@ function copyLastChapterContextText() {
         const jsonInstruction = '\n\n【JSON格式】键和字符串使用双引号；字符串内部的双引号、换行和反斜杠必须转义。不输出尾逗号，不省略闭合符号；只输出当前任务要求的根结构。';
         if (target && !String(target.content || '').includes(jsonInstruction)) target.content = String(target.content || '') + jsonInstruction;
       }
-      const stream = options.stream === true;
+      const stream = options.stream === true && request.profile?.requestOptions?.stream !== false;
       const global=options.useGlobalSettings!==false;
       const activeWait = typeof _activeGenerationRun !== 'undefined' && !!_activeGenerationRun && _activeGenerationRun.controller?.signal === options.signal ? _activeGenerationRun.waitIndefinitely : settings.value.waitIndefinitely === true;
       const wireMessages = messages;
@@ -11382,7 +11538,7 @@ function copyLastChapterContextText() {
     function parseAdapterStreamEvent(data, adapterId, state = {}) {
       if (!data) return { text:'', finishReason:'' };
       if (adapterId === 'anthropic-messages') {
-        const text = data.type === 'content_block_delta' ? String(data.delta?.text || '') : '';
+        const text = data.type === 'content_block_delta' ? String(data.delta?.text || '') : extractAdapterText(data,adapterId);
         return { text, finishReason:data.type === 'message_delta' ? String(data.delta?.stop_reason || '') : '' };
       }
       if (adapterId === 'gemini-generate') {
@@ -13342,8 +13498,8 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
     let pendingTransferData=null;
     const PRESET_FIELDS=['promptPipeline','presets','promptPresets','narrativePerson','writingStyles','currentWritingStyleId','activeStyleIds','atmosphereEnabled','atmospherePrompt','dialogueTypes','personalityTagPresets','nsfwSettings','nsfwSystemPrompt','nsfwInjectionPrompt','discussionPrompt','oneKeySystemPrompt','promptComposerConfig'];
     // 导出和导入共用书级字段清单，避免备份写出了文风却在恢复时丢弃；不包含全局连接或密钥。
-    const BOOK_FIELDS=['memoryLibrary','lastWritingUsage','novel','storyBible','chapters','characters','branchList','activeBranchId','branchData','staleMarks','chapterOutlines','chapterIndexDrafts','foreshadowMatrix','outlineRevisions','summaries','coverImage','modPacks','modPrivateData','installedThemePacks','activeThemePackId','writerPresetCustom','imageProfiles','activeProfileId','interruptedDraft','_avatars','_imageCache',...PRESET_FIELDS];
-    const TRANSFER_LABELS={memoryLibrary:'记忆库',lastWritingUsage:'上轮Token用量',promptPresets:'新版写作预设',_avatars:'角色立绘附件',_imageCache:'正文图片缓存',novel:'书籍设定',title:'书名',theme:'主题',synopsis:'简介',worldView:'世界观',negativePrompt:'负面提示词',outline:'故事大纲',volumes:'卷纲',storyBible:'创作设定',project:'项目承诺',world:'世界总览',entries:'资料条目',events:'事件时间线',chapters:'正文章节',characters:'角色',branchList:'故事分支',activeBranchId:'当前分支',branchData:'分支规划数据',staleMarks:'待核对标记',chapterOutlines:'细纲',chapterIndexDrafts:'章节索引',foreshadowMatrix:'暗线计划',summaries:'总结',coverImage:'封面',modPacks:'MOD',modPrivateData:'MOD 私有数据',imageProfiles:'生图配置',activeProfileId:'当前生图配置',interruptedDraft:'中断草稿',promptPipeline:'流水线',presets:'预设指令',writingStyles:'文风设置',currentWritingStyleId:'当前文风选择',activeStyleIds:'叠加文风',atmosphereEnabled:'氛围开关',atmospherePrompt:'氛围提示词',narrativePerson:'叙事视角',dialogueTypes:'对话风格',personalityTagPresets:'性格标签',nsfwSettings:'增强选项',nsfwSystemPrompt:'增强系统提示词',nsfwInjectionPrompt:'增强对话',discussionPrompt:'讨论提示词',oneKeySystemPrompt:'一键成书提示词',promptComposerConfig:'自定义发送楼层'};
+    const BOOK_FIELDS=['memoryLibrary','lastWritingUsage','novel','storyBible','chapters','characters','branchList','activeBranchId','branchData','staleMarks','chapterOutlines','chapterIndexDrafts','foreshadowMatrix','outlineRevisions','summaries','coverImage','modPacks','modPrivateData','installedThemePacks','activeThemePackId','writerPresetCustom','imageProfiles','activeProfileId','interruptedDraft','interruptedDrafts','_avatars','_imageCache',...PRESET_FIELDS];
+    const TRANSFER_LABELS={memoryLibrary:'记忆库',lastWritingUsage:'上轮Token用量',promptPresets:'新版写作预设',_avatars:'角色立绘附件',_imageCache:'正文图片缓存',novel:'书籍设定',title:'书名',theme:'主题',synopsis:'简介',worldView:'世界观',negativePrompt:'负面提示词',outline:'故事大纲',volumes:'卷纲',storyBible:'创作设定',project:'项目承诺',world:'世界总览',entries:'资料条目',events:'事件时间线',chapters:'正文章节',characters:'角色',branchList:'故事分支',activeBranchId:'当前分支',branchData:'分支规划数据',staleMarks:'待核对标记',chapterOutlines:'细纲',chapterIndexDrafts:'章节索引',foreshadowMatrix:'暗线计划',summaries:'总结',coverImage:'封面',modPacks:'MOD',modPrivateData:'MOD 私有数据',imageProfiles:'生图配置',activeProfileId:'当前生图配置',interruptedDraft:'中断草稿',interruptedDrafts:'其他分支中断草稿',promptPipeline:'流水线',presets:'预设指令',writingStyles:'文风设置',currentWritingStyleId:'当前文风选择',activeStyleIds:'叠加文风',atmosphereEnabled:'氛围开关',atmospherePrompt:'氛围提示词',narrativePerson:'叙事视角',dialogueTypes:'对话风格',personalityTagPresets:'性格标签',nsfwSettings:'增强选项',nsfwSystemPrompt:'增强系统提示词',nsfwInjectionPrompt:'增强对话',discussionPrompt:'讨论提示词',oneKeySystemPrompt:'一键成书提示词',promptComposerConfig:'自定义发送楼层'};
     Object.assign(TRANSFER_LABELS,{favoriteClips:'喜欢素材快照',styleSources:'文风来源与范文副本',reviewStates:'待审修改与撤销',settings:'设定修改',reverse:'细纲反推卷纲',immersiveHandwritingDrafts:'沉浸手写草稿',immersiveExpansionReviews:'沉浸扩写待审'});
     function validateTransferJson(value,depth=0) {
       if(depth>40)throw Error('JSON 嵌套过深');
@@ -13416,6 +13572,7 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       }
       if(out.modPrivateData)out.modPrivateData=filterMod(out.modPrivateData);
       if(out.interruptedDraft){if(!selected.has(String(out.interruptedDraft.branchId||'main')))out.interruptedDraft=null;else out.interruptedDraft.branchId=mapId(out.interruptedDraft.branchId);}
+      if(Array.isArray(out.interruptedDrafts))out.interruptedDrafts=out.interruptedDrafts.filter(row=>selected.has(row?.branchId)).map(row=>({...row,branchId:mapId(row.branchId)}));
       if(out._imageCache)out._imageCache=Object.fromEntries(Object.entries(out._imageCache).filter(([key])=>key.startsWith('img_v17_')?chapterIds.has(decodeURIComponent(key.split(':')[1]||'')):[...chapterIds].some(id=>key.startsWith('img_'+id+'_'))));
       out.activeBranchId=selected.has(String(data.activeBranchId||'main'))?mapId(data.activeBranchId):'main';
       return out;
@@ -13530,6 +13687,15 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       if(book.promptPresets!==undefined)book.promptPresets=sanitizePresetBundle({promptPresets:book.promptPresets}).promptPresets;
       if(book.narrativePerson!==undefined&&!['first','third'].includes(book.narrativePerson))throw Error('叙事视角格式无效');
       if(book.storyBible!=null&&(typeof book.storyBible!=='object'||Array.isArray(book.storyBible)))throw Error('创作设定必须是对象');
+      for (const field of ['chapters','branchList','characters']) {
+        const ids = new Set();
+        for (const row of book[field] || []) {
+          if (row.id == null || row.id === '') continue;
+          const id = String(row.id);
+          if (ids.has(id)) throw Error(TRANSFER_LABELS[field]+'包含重复 ID，已停止导入，原书未改变');
+          ids.add(id);
+        }
+      }
       for(const ch of book.chapters||[])if(ch.content!==undefined&&typeof ch.content!=='string')throw Error('章节正文必须是文本');
       return book;
     }
@@ -13556,7 +13722,7 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       }
       function merge(a,b){
         if(Array.isArray(b)){const dest=Array.isArray(a)?a.slice():[];for(const item of b){const idx=item&&typeof item==='object'&&item.id?dest.findIndex(x=>x?.id===item.id):(typeof item!=='object'?dest.indexOf(item):-1);if(idx>=0){if(strategy!=='append')dest[idx]=item;}else dest.push(item);}return dest;}
-        if(b&&typeof b==='object'){const out=a&&typeof a==='object'&&!Array.isArray(a)?{...a}:{};Object.entries(b).forEach(([k,v])=>out[k]=merge(out[k],v));return out;}return b;
+        if(b&&typeof b==='object'){const out=a&&typeof a==='object'&&!Array.isArray(a)?{...a}:{};Object.entries(b).forEach(([k,v])=>out[k]=merge(out[k],v));return out;}return strategy==='append' && a!=null && a!=='' ? a : b;
       }
       for(const key of BOOK_FIELDS)if(!['_avatars','_imageCache','promptPresets','memoryLibrary'].includes(key)&&Object.hasOwn(clone,key)){if(key==='chapters')clone[key]=clone[key].map((x,i)=>normalizeImportedChapter(x,'第'+(i+1)+'章'));target[key]=merge(target[key],clone[key]);}
       if(clone.memoryLibrary){
@@ -13570,6 +13736,7 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
       const ownLikes=new Map((target.novel?.favoriteClips||[]).map(row=>[row.id,row]));
       for(const state of Object.values(target.novel?.styleSources||{}))for(const copy of state.copies||[]){const own=ownLikes.get(copy.id);if(own){copy.bookId=target.id;copy.key=target.id+':'+copy.id;copy.chapterId=own.chapterId;copy.branchId=own.branchId;}}
       if(clone.interruptedDraft)target.interruptedDraft={...target.interruptedDraft,bookId:target.id};
+      if(Array.isArray(target.interruptedDrafts))target.interruptedDrafts=target.interruptedDrafts.filter(row=>row?.content!=null).map(row=>({...row,bookId:target.id}));
       if(clone._avatars)for(const [id,image] of Object.entries(clone._avatars)){const char=target.characters?.find(x=>x.id===(remap.get(id)||id));if(char&&typeof image==='string')char.avatarBase64=image;}
       if(clone.promptPresets!==undefined){
         const byName=new Map((strategy==='append'?target.promptPresets||[]:[]).map(item=>[item.name,item]));
@@ -33406,7 +33573,7 @@ function getModHubPermissionLabels(mod) {
     }
     function scheduleInlineImageGeneration(wrap, record) {
       const canGenerate = () => !transferBusy.value && wrap.isConnected && !inlineImageRecords.get(wrap.dataset.cacheKey)?.versions.length
-        && !inlineImageStates.has(wrap.dataset.cacheKey) && imageGenEnabled.value && imageGenKey.value && wrap.dataset.autoGenerate === 'true';
+        && !inlineImageStates.has(wrap.dataset.cacheKey) && imageGenEnabled.value && imageReady.value && wrap.dataset.autoGenerate === 'true';
       if (record.versions.length || !canGenerate()) { inlineImageObserver?.unobserve(wrap); return; }
       if (typeof IntersectionObserver === 'undefined') { regenerateInlineImage(wrap.dataset.cacheKey, wrap.dataset.tag); return; }
       if (!inlineImageObserver) inlineImageObserver = new IntersectionObserver(entries => {
@@ -33415,7 +33582,7 @@ function getModHubPermissionLabels(mod) {
           const target = entry.target, key = target.dataset.cacheKey;
           inlineImageObserver.unobserve(target);
           if (!transferBusy.value && target.isConnected && !inlineImageRecords.get(key)?.versions.length && !inlineImageStates.has(key)
-            && imageGenEnabled.value && imageGenKey.value && target.dataset.autoGenerate === 'true') regenerateInlineImage(key, target.dataset.tag);
+            && imageGenEnabled.value && imageReady.value && target.dataset.autoGenerate === 'true') regenerateInlineImage(key, target.dataset.tag);
         });
       }, { root:mainScroll.value || null, rootMargin:'250px 0px' });
       inlineImageObserver.observe(wrap);
@@ -33504,7 +33671,7 @@ function getModHubPermissionLabels(mod) {
     async function regenerateInlineImage(cacheKey, tag, options = {}) {
       if(transferBusy.value && transferState.value?.kind==='book'){showToast('请等待书籍导入完成','error');return false;}
       if (inlineImageTasks.has(cacheKey)) return inlineImageTasks.get(cacheKey).promise;
-      if (!imageGenKey.value) { showToast('请先配置生图密钥', 'error'); return false; }
+      if (!imageReady.value) { showToast('请先配置生图密钥', 'error'); return false; }
       tag = String(tag || '').trim();
       if (!tag) { showToast('图片提示词不能为空', 'error'); return false; }
       const wrap = getInlineImageElements(cacheKey)[0];
@@ -33536,45 +33703,51 @@ function getModHubPermissionLabels(mod) {
           setInlineImageStatus(cacheKey, '新提示词已生成，正在提交生图任务…');
         }
         if (signal.aborted) throw signal.reason;
-        const request = new URL(buildNaiImageRequestUrl(tag, profile));
-        request.searchParams.set('nocache', '1');
-        let imageUrl = request.href;
-        if (request.origin === 'https://nai.sta1n.cn') {
-          const token = request.searchParams.get('token');
-          let job = await fetchInlineImageJob(request.origin + '/api/jobs', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(Object.fromEntries(request.searchParams)) }, signal);
-          let failures = 0;
-          while (true) {
-            if (signal.aborted) throw signal.reason;
-            if (job.status === 'failed') throw new Error('生图失败：' + sanitizeApiErrorDetail(String(job.error || '服务未完成任务')));
-            if (job.status === 'done') {
-              imageUrl = job.imageUrl ? new URL(job.imageUrl, request.origin).href : request.origin + '/api/jobs/' + encodeURIComponent(job.id) + '/content?token=' + encodeURIComponent(token);
-              if (!/^https?:/.test(imageUrl)) throw new Error('图片服务返回了无效地址');
-              break;
-            }
-            if (job.status === 'queued') {
-              const position = Math.max(0, Number(job.queuePosition) || 0), count = Math.max(position, Number(job.queuedCount) || 0);
-              setInlineImageStatus(cacheKey, position ? '排队中 · 第 ' + position + ' / ' + count + ' 个' : '排队中 · 等待可用账号');
-            } else {
-              const raw = job.generationProgress?.percent, percent = raw == null ? null : Math.max(0, Math.min(100, Number(raw)));
-              setInlineImageStatus(cacheKey, Number.isFinite(percent) ? '生成中 · ' + Math.round(percent) + '%' : '生成中 · 等待服务返回进度', percent);
-            }
-            await waitInlineImage(job.status === 'queued' ? 1000 : 500, signal);
-            try {
-              const next = await fetchInlineImageJob(request.origin + '/api/jobs/' + encodeURIComponent(job.id) + '?token=' + encodeURIComponent(token), {}, signal);
-              if (String(next.id) !== String(job.id)) throw new Error('图片服务返回了其他任务');
-              job = next; failures = 0;
-            } catch (error) {
-              if (signal.aborted || (error.status && error.status < 500) || ++failures >= 5) throw error;
-              setInlineImageStatus(cacheKey, '连接中断，正在重新查询同一任务…');
-              await waitInlineImage(1000, signal);
-            }
-          }
-          setInlineImageStatus(cacheKey, '生成完成，正在保存图片…', 100);
+        let base64;
+        if (imageSite.value.profileId) {
+          setInlineImageStatus(cacheKey,'正在请求站点生图…');
+          base64=await requestSiteImage(tag,profile,imageSize.value,signal);
         } else {
-          setInlineImageStatus(cacheKey, '生成中 · 当前线路不提供排队位置与百分比');
+          const request = new URL(buildNaiImageRequestUrl(tag, profile));
+          request.searchParams.set('nocache', '1');
+          let imageUrl = request.href;
+          if (request.origin === 'https://nai.sta1n.cn') {
+            const token = request.searchParams.get('token');
+            let job = await fetchInlineImageJob(request.origin + '/api/jobs', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(Object.fromEntries(request.searchParams)) }, signal);
+            let failures = 0;
+            while (true) {
+              if (signal.aborted) throw signal.reason;
+              if (job.status === 'failed') throw new Error('生图失败：' + sanitizeApiErrorDetail(String(job.error || '服务未完成任务')));
+              if (job.status === 'done') {
+                imageUrl = job.imageUrl ? new URL(job.imageUrl, request.origin).href : request.origin + '/api/jobs/' + encodeURIComponent(job.id) + '/content?token=' + encodeURIComponent(token);
+                if (!/^https?:/.test(imageUrl)) throw new Error('图片服务返回了无效地址');
+                break;
+              }
+              if (job.status === 'queued') {
+                const position = Math.max(0, Number(job.queuePosition) || 0), count = Math.max(position, Number(job.queuedCount) || 0);
+                setInlineImageStatus(cacheKey, position ? '排队中 · 第 ' + position + ' / ' + count + ' 个' : '排队中 · 等待可用账号');
+              } else {
+                const raw = job.generationProgress?.percent, percent = raw == null ? null : Math.max(0, Math.min(100, Number(raw)));
+                setInlineImageStatus(cacheKey, Number.isFinite(percent) ? '生成中 · ' + Math.round(percent) + '%' : '生成中 · 等待服务返回进度', percent);
+              }
+              await waitInlineImage(job.status === 'queued' ? 1000 : 500, signal);
+              try {
+                const next = await fetchInlineImageJob(request.origin + '/api/jobs/' + encodeURIComponent(job.id) + '?token=' + encodeURIComponent(token), {}, signal);
+                if (String(next.id) !== String(job.id)) throw new Error('图片服务返回了其他任务');
+                job = next; failures = 0;
+              } catch (error) {
+                if (signal.aborted || (error.status && error.status < 500) || ++failures >= 5) throw error;
+                setInlineImageStatus(cacheKey, '连接中断，正在重新查询同一任务…');
+                await waitInlineImage(1000, signal);
+              }
+            }
+            setInlineImageStatus(cacheKey, '生成完成，正在保存图片…', 100);
+          } else {
+            setInlineImageStatus(cacheKey, '生成中 · 当前线路不提供排队位置与百分比');
+          }
+          const blob = await fetchInlineImageResponse(imageUrl, { cache:'no-store' }, signal);
+          base64 = await validateInlineImage(blob);
         }
-        const blob = await fetchInlineImageResponse(imageUrl, { cache:'no-store' }, signal);
-        const base64 = await validateInlineImage(blob);
         if (signal.aborted) throw signal.reason;
         const record = normalizeInlineImageRecord(inlineImageRecords.get(cacheKey));
         record.versions.push({ id:uid(), base64, tag, createdAt:Date.now(), profileName:String(profile.name || '') });
@@ -33763,7 +33936,9 @@ function getModHubPermissionLabels(mod) {
       notifyModMemoryChapterChanged(ch, 'source-changed-by-edit');
       // 正文手改后卷交接也需重新核对，避免下一卷继续读取过期内容。
       markBodyContinuityStale(ch, idx + 1);
-      saveData(); showToast('已保存', 'success');
+      discardChapterEditDraft(ch);
+      rememberChapterEdit(ch);
+      saveWithFeedback('保存章节', '已保存');
       runModEventHandlers('chapterSaved', { source: 'saveChapterEdit', chapterIndex: idx, chapterId: ch.id, chapterTitle: ch.title || '' });
     }
 
@@ -33968,6 +34143,9 @@ function getModHubPermissionLabels(mod) {
         const realIdx = chapters.value.indexOf(ch);
         clearStaleMarksForTarget('正文', ch.id);
         if (realIdx >= 0) chapters.value.splice(realIdx, 1);
+        memoryLibrary.value.memories = memoryLibrary.value.memories.filter(item => item.chapterId !== ch.id);
+        memoryLibrary.value.blocks = (memoryLibrary.value.blocks || []).filter(item => item.chapterId !== ch.id);
+        memoryLibrary.value.groups = memoryLibrary.value.groups.filter(group => !group.sourceMemories?.some(item=>item.chapterId===ch.id));
         let summaryEligibilityRefreshed = 0;
         modPacks.value.forEach(mod => {
           const refreshed = refreshModMemorySummaryMaterialEligibility(mod, activeBranchId.value);
@@ -33977,7 +34155,7 @@ function getModHubPermissionLabels(mod) {
         const summaryRangeResult = remapSummaryChapterRanges('delete', { chapterNo });
         repairDanglingCharacterReferences();
         repairStoryBibleReferences();
-        saveData(); showToast('已删除第' + chapterNo + '章' + (remapped ? '，并重排 ' + remapped + ' 处暗线引用' : '') + ((summaryInvalidated || summaryEligibilityRefreshed) ? '；已失效相关章节总结记忆' : '') + describeSummaryRemapResult(summaryRangeResult), 'success');
+        saveWithFeedback('删除章节', '已删除第' + chapterNo + '章' + (remapped ? '，并重排 ' + remapped + ' 处暗线引用' : '') + ((summaryInvalidated || summaryEligibilityRefreshed) ? '；已失效相关章节总结记忆' : '') + describeSummaryRemapResult(summaryRangeResult), [ch.id]);
         runModEventHandlers('chapterDeleted', { source: 'deleteChapter', chapterIndex: idx, chapterId: ch?.id || '', chapterTitle: ch?.title || '' });
       });
     }
@@ -34077,8 +34255,8 @@ function getModHubPermissionLabels(mod) {
         content: ch.content, title: ch.title, summary: ch.summary || '',
         storyTime: getSnowwingChapterStoryTime(ch), wordCount: ch.wordCount || 0, savedAt: Date.now()
       });
-      ch.activeVersionIdx = 0;
-      saveData(); showToast('已把当前内容存为旧稿，本章共 ' + ch.versions.length + ' 份旧稿', 'success');
+      // 查阅旧稿时另存只追加副本，不能把旧稿提升为当前稿。
+      saveWithFeedback('归档章节', '已把当前内容存为旧稿，本章共 ' + ch.versions.length + ' 份旧稿');
     }
 
     function switchChapterVersionByTime(idx, direction) {
@@ -34122,7 +34300,8 @@ function getModHubPermissionLabels(mod) {
       else delete ch.storyTime;
       ch.wordCount=nv.wordCount; ch.activeVersionIdx=next;
       notifyModMemoryChapterChanged(ch, 'source-changed-by-version-switch');
-      saveData(); showToast('已切到' + getChapterVersionLabel(ch), 'success');
+      discardChapterEditDraft(ch);
+      saveWithFeedback('切换章节版本', '已切到' + getChapterVersionLabel(ch));
     }
 
     function deleteCurrentVersion(idx) {
@@ -34154,8 +34333,8 @@ function getModHubPermissionLabels(mod) {
         ch.activeVersionIdx = 0;
         notifyModMemoryChapterChanged(ch, 'source-changed-by-version-delete');
         if (!ch.versions.length) delete ch._mainSnapshot;
-        saveData();
-        showToast('已删除' + versionLabel + (ch.versions.length ? '，本章还剩 ' + ch.versions.length + ' 份旧稿' : '，本章已无旧稿'), 'success');
+        discardChapterEditDraft(ch);
+        saveWithFeedback('删除历史稿', '已删除' + versionLabel + (ch.versions.length ? '，本章还剩 ' + ch.versions.length + ' 份旧稿' : '，本章已无旧稿'));
       });
     }
 
@@ -35012,7 +35191,7 @@ function getModHubPermissionLabels(mod) {
         closeContinuityCheck();
         cancelMemoryWork();
         cancelSuggestionRun('branchSwitch', { resetView:true });
-        activeBranchId.value = bid;
+        changeDraftBranch(bid);
         showBranchPanel.value=false;
         loadBranchScopedData(bid);
         currentChapterIndex.value = -1;
@@ -35075,7 +35254,8 @@ function getModHubPermissionLabels(mod) {
       const copiedImages=[];
       branchCopyBusy=true;
       try {
-        // 中文注释：新章节拥有独立图片缓存，删除或改写任意上级都不影响副本。
+        // 副本继承尚未加载的重生成请求，和刷新前保持一致。
+        await loadBookRegenSnapshots(bookId,source.map(ch=>ch.id));
         const images=await ImageStore.exportBook(bookId,source.map(ch=>ch.id));
         for(const [key,value] of Object.entries(images)) {
           const parts=key.split(':');let nextKey='';
@@ -35101,13 +35281,13 @@ function getModHubPermissionLabels(mod) {
         // 交接副本只加入新分支卷纲，不能改动上级分支的规划容器。
         branchData.value[id].volumes.forEach(volume => { if(Number(volume.endChapter) <= source.length) {const handoff=getVolumeHandoff(volume,parentId);if(handoff) {volume.handoffSummaries ||= {};volume.handoffSummaries[id]={...deepClone(handoff),branchId:id};}} });
         cloneModMemorySummaryScopesForBranch(parentId,id,source.map(ch=>ch.id),idMap);
-        activeBranchId.value=id;loadBranchScopedData(id);currentChapterIndex.value=-1;
+        changeDraftBranch(id);loadBranchScopedData(id);currentChapterIndex.value=-1;
         if(!await saveDataNow('保存完整分支副本'))throw new Error('分支副本保存失败');
         if(bookId!==currentBookId.value)throw new Error('保存期间书籍已变化');
         return branch;
       } catch(error) {
         if(bookId===currentBookId.value) {
-          chapters.value=original.chapters;branchList.value=original.branches;branchData.value=original.data;novel.value=original.novel;summaries.value=original.summaries;memoryLibrary.value=original.memory;modPrivateData.value=original.mods;activeBranchId.value=parentId;loadBranchScopedData(parentId);
+          chapters.value=original.chapters;branchList.value=original.branches;branchData.value=original.data;novel.value=original.novel;summaries.value=original.summaries;memoryLibrary.value=original.memory;modPrivateData.value=original.mods;changeDraftBranch(parentId);loadBranchScopedData(parentId);
           await saveDataNow('撤回未完成的分支复制');
         }
         await Promise.allSettled(copiedImages.map(key=>ImageStore.delete(key)));
@@ -35161,10 +35341,12 @@ function getModHubPermissionLabels(mod) {
         if(novel.value.reviewStates?.manualPlanning)delete novel.value.reviewStates.manualPlanning[bid];
         novelVolumes.value.forEach(volume=>{if(volume.handoffSummaries)delete volume.handoffSummaries[bid];});
         memoryLibrary.value.memories=memoryLibrary.value.memories.filter(row=>row.branchId!==bid);
+        memoryLibrary.value.blocks=(memoryLibrary.value.blocks||[]).filter(row=>!removedIds.has(row.chapterId));
         memoryLibrary.value.groups=memoryLibrary.value.groups.filter(row=>!row.sourceMemories.some(item=>removedIds.has(item.chapterId)));
         branchList.value = branchList.value.filter(b => b.id !== bid);
-        if (activeBranchId.value === bid) { activeBranchId.value = parentId; loadBranchScopedData(parentId); currentChapterIndex.value = -1; }
-        saveData(); showToast('已删除' + (deletedSummaryEntries ? '，并清理该分支 ' + deletedSummaryEntries + ' 条总结记忆' : ''), 'success');
+        if (activeBranchId.value === bid) { changeDraftBranch(parentId, bid); loadBranchScopedData(parentId); currentChapterIndex.value = -1; }
+        else { const book=books.value.find(row=>row.id===bookId); if (Array.isArray(book?.interruptedDrafts)) book.interruptedDrafts=book.interruptedDrafts.filter(row=>row?.branchId!==bid); }
+        saveWithFeedback('删除分支', '已删除' + (deletedSummaryEntries ? '，并清理该分支 ' + deletedSummaryEntries + ' 条总结记忆' : ''), [...removedIds]);
       });
     }
 
@@ -35445,6 +35627,78 @@ function getWritingModelLabel() {
 
     const imageGenEnabled = ref(false);
     const imageGenKey = ref('');
+    const imageSite = ref({profileId:'',model:''}), imageModels = ref([]);
+    const imageConnections = computed(()=>connectionCenter.value.profiles.filter(p=>['openai-chat','openai-compatible'].includes(p.adapterId)));
+    const selectedImageSite = computed(()=>imageConnections.value.find(p=>p.id===imageSite.value.profileId));
+    const isSta1nImageSite = computed(()=>{
+      try { return new URL(selectedImageSite.value?.baseUrl).origin==='https://sta1n.ai'; } catch { return false; }
+    });
+    const imageReady = computed(()=>Boolean(imageSite.value.profileId
+      ? selectedImageSite.value?.baseUrl && getConnectionCredential(imageSite.value.profileId) && imageSite.value.model
+      : imageGenKey.value));
+    function selectImageSite() {
+      imageModels.value=[];
+      imageSite.value.model=isSta1nImageSite.value?'nai-diffusion-4-5-full:k_euler_ancestral':'';
+      saveData();
+    }
+    function imageSiteRequest() {
+      const profile=selectedImageSite.value, key=profile && getConnectionCredential(profile.id);
+      if (!key || !profile.baseUrl) throw Error('请先在连接中心配置该站点的地址和密钥');
+      return {base:getApiBaseUrl(profile.baseUrl), headers:{Authorization:'Bearer '+key}};
+    }
+    async function listImageModels() {
+      const id=imageSite.value.profileId;
+      try {
+        const {base,headers}=imageSiteRequest();
+        const response=await fetch(base+'/models',{headers,redirect:'error'});
+        if (!response.ok) throw Error('模型列表请求失败 HTTP '+response.status);
+        const data=await response.json();
+        if (id!==imageSite.value.profileId) return;
+        const models=(data.data||data.models||[]).map(row=>row.id||row.name||row).filter(value=>typeof value==='string');
+        imageModels.value=models.filter(name=>/image|diffusion|flux|dall-e|imagen|midjourney|seedream/i.test(name));
+        if (!imageModels.value.length) imageModels.value=models;
+        showToast('已获取 '+imageModels.value.length+' 个候选模型，请在输入框选择或手填');
+      } catch(error) { showToast(sanitizeApiErrorDetail(error.message),'error'); }
+    }
+    async function requestSiteImage(tags, profile, size, signal) {
+      const {base,headers}=imageSiteRequest();
+      const model=imageSite.value.model;
+      const prompt=[profile.artist,tags].filter(Boolean).join(', ');
+      const station=isSta1nImageSite.value;
+      const line=value=>String(value??'').replace(/[\r\n]+/g,', ').trim();
+      const body=station ? {model,stream:false,messages:[{role:'user',content:[
+        '提示词:'+line(tags),'画师串:'+line(profile.artist),'尺寸:'+size,
+        '提示词引导值:'+(profile.scale??6),'缩放引导值:'+(profile.cfg??0),'负面提示词:'+line(profile.neg)
+      ].join('\n')}]} : {model,prompt,n:1,size:size==='横图'?'1536x1024':size==='竖图'?'1024x1536':'1024x1024'};
+      const response=await fetch(base+(station?'/chat/completions':'/images/generations'),{method:'POST',signal,redirect:'error',
+        headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if (!response.ok) throw await createApiResponseError(response,'站点生图');
+      if (response.headers.get('content-type')?.startsWith('image/')) return validateInlineImage(await response.blob());
+      const result=await response.json();
+      if (result.error) throw Error('站点生图失败：'+sanitizeApiErrorDetail(result.error.message||result.error));
+      const item=result.data?.[0]||result.images?.[0]||result;
+      const message=result.choices?.[0]?.message?.content;
+      const markdown=typeof message==='string' && message.match(/!\[[^\]]*\]\((https:\/\/[^\s)]+)\)/i);
+      const value=markdown?.[1]||item.b64_json||item.url||item.image_url?.url||item.image_url||(typeof item==='string'?item:'');
+      if (!value || typeof value!=='string') throw Error('站点没有返回可识别的图片，请核对生图接口与模型');
+      if (/^https:\/\//i.test(value)) {
+        // 下载图片时绝不向文件服务器转发模型凭据。
+        const file=await fetch(value,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+        if (!file.ok) throw Error('图片下载失败 HTTP '+file.status);
+        return validateInlineImage(await file.blob());
+      }
+      const encoded=value.replace(/^data:image\/(png|jpeg|webp|gif);base64,/i,'');
+      const mime=encoded.startsWith('/9j/')?'jpeg':encoded.startsWith('UklGR')?'webp':encoded.startsWith('R0lG')?'gif':'png';
+      const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));
+      return validateInlineImage(new Blob([bytes],{type:'image/'+mime}));
+    }
+    async function requestBookImage(tags, profile, size, signal) {
+      if (imageSite.value.profileId) return requestSiteImage(tags,profile,size,signal);
+      const url=buildNaiImageRequestUrl(tags,profile,{size});
+      const blob=await fetchInlineImageResponse(url,{cache:'no-store'},signal);
+      return validateInlineImage(blob);
+    }
+
     const naiCallMode = ref('rphub'); // v0.0.13 req3：默认渠道改为「增强」(rphub)；Canary 保留为手动选项。旧存档里用户自己保存过的选择仍按原值加载。
     // 'canary' | 'rphub'
 
@@ -35943,8 +36197,8 @@ function getWritingModelLabel() {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw) || typeof raw.content !== 'string') return null;
       // 中文注释：模型常在推演阶段就被停止（GLM 5.2 尤其明显），此时正文为空、推演已有上千字。
       // 推演是用户看得见的成果，不能因为正文为空就把整条中断记录判为无效丢弃。
-      const draftCot = String(raw.cot || '').slice(0, 20000);
-      const draftNative = String(raw.native || '').slice(0, 20000);
+      const draftCot = String(raw.cot || '');
+      const draftNative = String(raw.native || '');
       if (!raw.content.trim() && !draftCot.trim() && !draftNative.trim()) return null;
       const expectedId = String(expectedBookId || '').trim();
       const recordBookId = String(raw.bookId || expectedId || '').trim();
@@ -35973,6 +36227,7 @@ function getWritingModelLabel() {
       const blockedByIssue = ['too-long-visible-word-count', 'hard-task-constraint-violation'].includes(String(issue?.reason || ''));
       return {
         version: 1,
+        branchId: String(raw.branchId || activeBranchId.value || 'main'),
         bookId: recordBookId || expectedId,
         content: raw.content,
         cot: draftCot,
@@ -36020,6 +36275,7 @@ function getWritingModelLabel() {
     function buildCurrentInterruptedDraftRecord() {
       return normalizeInterruptedDraftRecord({
         bookId: currentBookId.value,
+        branchId: activeBranchId.value,
         content: interruptedContent.value,
         cot: interruptedDraftCot.value,
         native: interruptedDraftNative.value,
@@ -36058,11 +36314,29 @@ function getWritingModelLabel() {
       return Boolean(record);
     }
 
+    // 旧版字段仍代表当前分支。其他分支的中断稿随书保存，不另外占用本地存储键。
+    function changeDraftBranch(nextId, deletedId) {
+      const book = books.value.find(item => item.id === currentBookId.value);
+      const previous = buildCurrentInterruptedDraftRecord();
+      activeBranchId.value = nextId;
+      if (!book) return;
+      const drafts = Array.isArray(book.interruptedDrafts) ? book.interruptedDrafts : [];
+      const next = drafts.find(row => row?.branchId === nextId);
+      book.interruptedDrafts = drafts.filter(row => row && ![nextId, deletedId, previous?.branchId].includes(row.branchId));
+      if (previous && previous.branchId !== deletedId && previous.branchId !== nextId) book.interruptedDrafts.push(previous);
+      applyImportedInterruptedDraft(next, book.id);
+    }
+
     function restoreInterruptedDraftForBook(book) {
       const bookId = String(book?.id || currentBookId.value || '').trim();
       const libraryRecord = normalizeInterruptedDraftRecord(book?.interruptedDraft, bookId);
       const emergencyRecord = readInterruptedDraftEmergencyRecord(bookId);
-      const record = [libraryRecord, emergencyRecord].filter(Boolean).sort((a, b) => Number(b.savedAt || 0) - Number(a.savedAt || 0))[0] || null;
+      const branch = activeBranchId.value;
+      const drafts = Array.isArray(book?.interruptedDrafts) ? book.interruptedDrafts : [];
+      const candidates = [libraryRecord, emergencyRecord, ...drafts.map(row=>normalizeInterruptedDraftRecord(row,bookId))].filter(Boolean).sort((a,b)=>b.savedAt-a.savedAt);
+      const record = candidates.find(row=>row.branchId===branch);
+      if (book && candidates.length) book.interruptedDrafts = [...new Set(candidates.map(row=>row.branchId))]
+        .filter(id=>id!==branch && branchList.value.some(row=>row.id===id)).map(id=>candidates.find(row=>row.branchId===id));
       if (!record) {
         interruptedContent.value = '';
         isInterrupted.value = false;
@@ -36087,9 +36361,10 @@ function getWritingModelLabel() {
       return true;
     }
 
+    let draftWrite = Promise.resolve(true);
     function persistInterruptedDraftState(reason = '') {
       syncInterruptedDraftToCurrentBook();
-      return reason ? saveDataNow(reason) : Promise.resolve(true);
+      return draftWrite = reason ? saveDataNow(reason) : Promise.resolve(true);
     }
 
     const interruptedDraftCot = ref('');
@@ -36189,7 +36464,7 @@ function getWritingModelLabel() {
         if (salvaged && wc(salvaged) > wc(visible)) visible = salvaged;
       }
       // 中文注释：正文不够长也不能直接抹除——推演本身是用户已经看到的产出，改为按“仅推演草稿”保留。
-      if (visible.trim().length < minLen) {
+      if (!visible.trim()) {
         if (!cot && !native) return false;
         return preservePlainInterruptedDraft('', reason + '（仅推演）', { cot, native });
       }
@@ -36351,7 +36626,7 @@ function getWritingModelLabel() {
     function stopGenTimer() { if (_genTimer) { clearInterval(_genTimer); _genTimer = null; } manualStopAvailable.value = false; }
 
     function normalizeChapterImageTags(content) {
-      if (!imageGenEnabled.value || !imageGenKey.value) return content || '';
+      if (!imageGenEnabled.value || !imageReady.value) return content || '';
       const target = normalizeImageCount(imageCountPerChapter.value);
       const text = content || '';
       if (target <= 0) return text.replace(/\[IMG:\s*[\s\S]*?(?=\n\s*(?:---剧情摘要---|---摘要---|---读者评论---)|$)/gi, '');
@@ -36704,7 +36979,8 @@ function getWritingModelLabel() {
             {role:'user',content:'【'+label+'】本轮只负责摘要，不得继续写正文。请根据上方完整章节已经发生的事实，概括人物行动、关系与状态变化、关键物品和结尾状态，约180-300字；事实较少时可以更短。必须输出一行“---剧情摘要---”，下一行输出完整摘要，然后停止。不得新增剧情，不输出评论、解释、推演、下一章或空占位符。'}
           ]);
           chapter.summaryRepairRound=round;
-          const result=await fetchAdapterCompletion(request,messages,{stream:true,temperature:0.3,maxTokens:2048,signal:options.signal});
+          const send=()=>fetchAdapterCompletion(request,messages,{stream:true,temperature:0.3,maxTokens:2048,signal:options.signal});
+          const result=await (options.trace ? timeWritingStep(options.trace,'summary',send) : send());
           assertGenerationRunCurrent(options.runId);
           summary=normalizeGeneratedChapterSummary(result?.text||'');
           if (!isUsableChapterSummary(summary)) { chapter.summaryRepairReason='invalid-response';continue; }
@@ -36986,7 +37262,7 @@ function getWritingModelLabel() {
       }
 
       // 当前书的生图世界书仅进入开启生图时的插图指令。
-      if (imageGenEnabled.value && imageGenKey.value) {
+      if (imageGenEnabled.value && imageReady.value) {
         const instruction=buildImageWorldbookInstruction();
         if(instruction)msgs.push({role:'user',content:instruction});
       }
@@ -37254,6 +37530,114 @@ function getWritingModelLabel() {
       }
     }
 
+    function writingTiming(t) {
+      const since=(start,end)=>start!=null&&end!=null?Math.max(0,end-start):null;
+      return {prepare:since(t.start,t.sent),response:since(t.sent,t.headers),thinking:t.thinkingMs??null,
+        firstText:since(t.sent,t.firstText),output:since(t.firstText,t.lastText),parse:Math.round(t.parseMs),
+        save:t.save??null,supplement:t.supplement??null,summary:t.summary??null};
+    }
+    async function timeWritingStep(trace, key, task) {
+      const start=performance.now();
+      try { return await task(); }
+      finally { trace[key]=(trace[key]||0)+Math.round(performance.now()-start); }
+    }
+    async function reportWritingFailure(run,error,preserved) {
+      const t=run.trace, code=error?.code, id=t.profileId;
+      const failure=['sse-line','sse-json','wire-format','wire-multiple','reply-json','reply-schema'].includes(code)?'format'
+        : ['stream-incomplete','output-truncated'].includes(code)?'incomplete':code==='api-refusal'?'refused'
+        : ['empty-body','empty-response'].includes(code)?'empty':error?.name==='TimeoutError'?'timeout'
+        : code==='network-read'||error?.name==='TypeError'?'network':code==='save'?'save':'api';
+      const elapsed=Date.now()-t.start;
+      const saved=preserved && failure!=='save' && await timeWritingStep(t,'save',()=>draftWrite);
+      if (!isGenerationRunCurrent(run.id)) return;
+      if (t.streaming && id && (failure==='format'||code==='stream-incomplete')) streamFailures.set(id,(streamFailures.get(id)||0)+1);
+      else streamFailures.delete(id);
+      const writing={...writingTiming(t),elapsed,received:t.received||0,retained:preserved,saved,continued:t.continued,streaming:t.streaming,failure};
+      const suggestion=streamFailures.get(id)>=2?'。此连接多次异常，建议在连接详情勾选非流式输出':'';
+      showToast((t.continued?'续写失败：':'生成失败：')+sanitizeApiErrorDetail(error.message||'接口异常')+
+        (preserved?(saved?'。已保留内容':'。正文仍在本页，请立即导出备份'):'')+suggestion,'error',false,{traceId:t.id,writing,elapsedMs:elapsed});
+    }
+    async function saveWritingResult(run,reason) {
+      const saved=await timeWritingStep(run.trace,'save',()=>clearInterruptedDraftState(reason));
+      if (!isGenerationRunCurrent(run.id)) return false;
+      if (!saved) {
+        await reportWritingFailure(run,aiTransportError('本地保存失败','save'),true);
+        finishGenerationRun(run.id);
+        return false;
+      }
+      streamFailures.delete(run.trace.profileId);
+      lastWritingUsage.value={...lastWritingUsage.value,timing:writingTiming(run.trace)};
+      saveData();
+      return true;
+    }
+
+    async function readWritingResponse(resp, request, run, prefix, cotContext, preflight, target) {
+      const trace=run.trace, state={}, adapter=getAdapterIdForRequest(request);
+      let full='', native='', finishReason='', lastPaint=0, checked=0;
+      const limit=getChapterRunawayCeiling(target);
+      const paint=()=>{
+        const parts=extractResponseReasoningBlocks(full);
+        const visible=cleanAIResponse(parts.body);
+        trace.received=visible.length;
+        streamContent.value=prefix+visible;
+        updateStreamThinkingDisplay(parts.thinking,native,preflight,cotContext);
+        lastPaint=Date.now();
+        return parts;
+      };
+      run.flushPreview=paint;
+      try {
+        if (!resp.writingEvents) {
+          const parseStart=performance.now();
+          const result=await readAdapterResponse(resp,request,{stream:false});
+          assertGenerationRunCurrent(run.id);
+          full=result.rawText || result.text || '';
+          native=result.nativeThinking || '';
+          trace.lastText=Date.now();
+          paint();
+          trace.parseMs+=performance.now()-parseStart;
+          return result;
+        }
+        for await (const data of resp.writingEvents) {
+          assertGenerationRunCurrent(run.id);
+          const t=performance.now();
+          const part=parseAdapterStreamEvent(data,adapter,state);
+          const reasoning=extractNativeReasoningFromPayload(data) || data.delta?.thinking || '';
+          if (part.finishReason) finishReason=part.finishReason;
+          if (reasoning) { native+=reasoning;streamCotActive.value=true; }
+          if (part.text) {
+            trace.firstText ??= Date.now();
+            trace.lastText=Date.now();
+            full+=part.text;
+          }
+          if (part.text || reasoning) _lastChunk=Date.now();
+          if (Date.now()-lastPaint>=80) paint();
+          if (!prefix && settings.value.generationTruncationEnabled!==false && full.length>limit && full.length-checked>=400) {
+            checked=full.length;
+            const words=getCleanWordCount(full);
+            if (words>limit) {
+              paint();
+              return {...buildPartialStreamResult(full,native,{preflightThinking:preflight}),runawayStopped:true,runawayWords:words,runawayCeilingWords:limit};
+            }
+          }
+          trace.parseMs+=performance.now()-t;
+        }
+        const parseStart=performance.now();
+        const parts=paint();
+        trace.parseMs+=performance.now()-parseStart;
+        const separated=splitSnowwingCotParts(parts.thinking,native,preflight);
+        return {text:cleanAIResponse(parts.body),rawText:parts.body,thinking:separated.cot,nativeThinking:separated.native,finishReason:resp.preservedTool?'stop':finishReason,truncated:false};
+      } catch(error) {
+        if (isGenerationRunCurrent(run.id)) {
+          if (!full && error.partialText) full=error.partialText;
+          paint();
+        }
+        throw error;
+      } finally {
+        resp.release?.();run.flushPreview=null;
+        if (isGenerationRunCurrent(run.id)) streamCotActive.value=false;
+      }
+    }
+
     function getWritingGenerationPrerequisites(showMessage = true, moduleKey = 'writing') {
       const request = getModuleRequestConfig(moduleKey);
       if (!request.ok) {
@@ -37294,6 +37678,7 @@ function getWritingModelLabel() {
       }
       const controller = new AbortController();
       const run = {
+        trace: { id:uid(), start:Date.now(), parseMs:0 },
         id: ++_generationRunSeq,
         sourceBookId: String(options.sourceBookId || currentBookId.value || ''),
         mode: options.mode || 'generate',
@@ -37342,7 +37727,7 @@ function getWritingModelLabel() {
       _remainingCount = 0;
       _generationStopReason = reason;
       const controller = run.controller || abortController.value;
-      const preservePartial = reason !== 'bookSwitch' && reason !== 'unmount';
+      const preservePartial = run.sourceBookId === String(currentBookId.value);
       _activeGenerationRun = null;
       abortController.value = null;
       _isPreparingGenerationRecall = false;
@@ -37352,7 +37737,7 @@ function getWritingModelLabel() {
         try { controller.abort(new DOMException('用户停止生成', 'AbortError')); } catch { controller.abort(); }
       }
       // 中文注释：先抢救可见正文（含被塞进推理通道的情况）再清空流式缓冲，避免手动停止直接抹除。
-      const preserved = preservePartial ? captureInterruptedDraftFromStream('手动停止保留中断草稿', { minLen: 30 }) : false;
+      const preserved = preservePartial ? captureInterruptedDraftFromStream('手动停止保留中断草稿', { minLen: 1 }) : false;
       const preservedLength = preserved ? (interruptedContent.value || '').length : 0;
       streamContent.value = '';
       streamCotActive.value = false;
@@ -37444,6 +37829,7 @@ function getWritingModelLabel() {
       }
 
       const run = _activeGenerationRun;
+      if (run.trace.sent) run.trace = {id:uid(), start:Date.now(), parseMs:0};
       run.betweenTimer = null;
       run.flushPreview=null;
       isGenerating.value = true;
@@ -37518,13 +37904,10 @@ function getWritingModelLabel() {
         msgs = wireSnapshotMessages; // 补写复用真实发送的前缀，包括本轮传输格式提醒。
         captureChapterContextMessages(msgs, generationRequest.model, '正文实际发送 messages');
         printAIRequestLogs(msgs, generationRequest.model, '正文实际发送 messages');
-        // 中文注释：只重试“连接阶段”失败（中转服务在长上下文下常直接掐断，表现为 ERR_CONNECTION_CLOSED）。
-        // 此时还没有任何流内容，重试不会产生重复正文；流读取中途的失败仍走中断草稿保留，绝不在这里重发。
-        return runModRequestWithRetry(() => fetchAiAdapterResponse(adapterInit), {
-          signal: requestController.signal,
-          maxAttempts: 3,
-          onRetry: info => showToast('正文请求连接失败第 ' + info.attempt + ' 次（' + info.reason + '），' + Math.round(info.delayMs / 1000) + ' 秒后重试', 'warning')
-        });
+        adapterInit.trace = run.trace;
+        run.trace.profileId = generationRequest.profile?.id;
+        run.trace.streaming = adapterInit.stream;
+        return fetchAiAdapterResponse(adapterInit);
       };
       const runChapterPlannerPreflight = () => appendEnhancedMemoryRecall(msgs, generationContext.contextChapters, generationContext.promptOverride, requestController.signal).then(recalled => {
         msgs = recalled;
@@ -37578,13 +37961,13 @@ function getWritingModelLabel() {
         let appended = '';
         const supplementRequest = resolveSupplementRequest();
         secondRoundRequested=true;
-        const result = await fetchAdapterCompletion(supplementRequest, supplementMessages, {
+        const result = await timeWritingStep(run.trace,'supplement',()=>fetchAdapterCompletion(supplementRequest, supplementMessages, {
           stream:true,
           temperature:0.8,
           maxTokens:getChapterGenerationMaxTokens(generationContext.wordCountTarget, { attempt:1 }),
           signal:requestController.signal,
           onTextDelta: (_delta, full) => { appended = cleanAIResponse(full || ''); streamContent.value = mergeChapterSupplement(baseText,appended); _lastChunk = Date.now(); genCharCount.value = getCleanWordCount(streamContent.value); }
-        });
+        }));
         appended = cleanAIResponse(result?.text || appended);
         streamContent.value = mergeChapterSupplement(baseText,appended);
         genCharCount.value = getCleanWordCount(streamContent.value);
@@ -37634,123 +38017,7 @@ function getWritingModelLabel() {
       async function handleChapterResponse(resp) {
         assertGenerationRunCurrent(runId);
         if (!resp.ok) throw await createApiResponseError(resp, 'API');
-        const adapterId = getAdapterIdForRequest(generationRequest);
-        if (adapterId !== 'openai-chat' && adapterId !== 'openai-compatible') {
-          const parsed = await readAdapterResponse(resp, generationRequest, { stream:settings.value.streamEnabled !== false, onTextDelta:(_delta,full) => { streamContent.value = cleanAIResponse(full); _lastChunk = Date.now(); } });
-          streamContent.value = parsed.text || '';
-          streamCotActive.value = false;
-          return Object.assign({ thinking:'', nativeThinking:'', truncated:false }, parsed);
-        }
-
-        // 非流式模式：直接读取JSON响应
-        if (!resp.headers.get('content-type')?.includes('text/event-stream')) {
-          return resp.json().then(data => {
-            assertGenerationRunCurrent(runId);
-            const parts = extractAiResponseParts(data);
-            lastGenerationUsage.value = extractAiUsage(data);
-            streamContent.value = parts.text;
-            const separated = splitSnowwingCotParts(parts.thinking, snowwingPreflightCot);
-            const rawThinking = separated.cot;
-            streamCotContent.value = formatSnowwingCotRecordText(rawThinking, snowwingCotContext);
-            streamNativeThinking.value = [parts.nativeThinking, separated.native].filter(Boolean).join('\n\n').trim();
-            streamCotActive.value = false;
-            return { text: parts.text, rawText: parts.rawText || parts.text, thinking: rawThinking, nativeThinking: streamNativeThinking.value, finishReason: parts.finishReason || '', truncated: parts.truncated === true };
-          });
-        }
-
-        // 流式模式：逐块读取（支持 reasoning_content）
-        const reader = resp.body.getReader();
-        const dec = new TextDecoder();
-        let buf = '', full = '', cot = '';
-        const streamTextState = {};
-        let streamFinishReason = '';
-        streamCotActive.value = false;
-        // 中文注释：模型退化成重复循环时会一路写到 token 上限才失败（实测一次白烧 1.6 万字、约三分钟）。
-        // 目标 4000 字以下没有落盘上限，退化稿甚至可能被直接存成章节。这里在流式侧自己设失控线：
-        // 可见正文超过目标字数 2.5 倍就停收，已收到的内容仍保留为草稿，不丢东西。
-        const runawayCeilingWords = getChapterRunawayCeiling(generationContext.wordCountTarget);
-        let runawayCheckedLen = 0, lastStreamPaint=0;
-        run.flushPreview=()=>{const parts=extractResponseReasoningBlocks(full);streamContent.value=cleanAIResponse(parts.body);updateStreamThinkingDisplay(parts.thinking,cot,snowwingPreflightCot,snowwingCotContext);};
-
-        function pump() {
-          assertGenerationRunCurrent(runId);
-          return reader.read().then(r => {
-            assertGenerationRunCurrent(runId);
-            if (r.done) {
-              run.flushPreview=null;
-              const parts = extractResponseReasoningBlocks(full);
-              streamContent.value = cleanAIResponse(parts.body);
-              const separated = splitSnowwingCotParts(parts.thinking, cot.trim(), snowwingPreflightCot);
-              updateStreamThinkingDisplay(parts.thinking, cot, snowwingPreflightCot, snowwingCotContext);
-              streamCotActive.value = false;
-              return { text: streamContent.value, rawText: parts.body || full, thinking: separated.cot, nativeThinking: separated.native, finishReason: streamFinishReason, truncated: isAiFinishReasonTruncated(streamFinishReason) };
-            }
-            buf += dec.decode(r.value, { stream: true });
-            const lines = buf.split('\n');
-            buf = lines.pop();
-            for (const line of lines) {
-              const dd = parseAiStreamEventPayload(line);
-              if (!dd) continue;
-              const fr = getAiResponseFinishReason(dd);
-              if (fr) streamFinishReason = fr;
-              const chunkUsage = extractAiUsage(dd);
-              if (chunkUsage) lastGenerationUsage.value = chunkUsage;
-              const cc = extractAiStreamTextDelta(dd, streamTextState);
-              const rc = extractNativeReasoningFromPayload(dd);
-              if (rc) {
-                cot += rc;
-                streamCotActive.value = true;
-                _lastChunk = Date.now();
-              }
-              if (cc) {
-                full += cc;
-                _lastChunk = Date.now();
-              }
-            }
-            if(Date.now()-lastStreamPaint<80 && full.length-runawayCheckedLen<400)return pump();
-            lastStreamPaint=Date.now();
-            const parts = extractResponseReasoningBlocks(full);
-            streamContent.value = cleanAIResponse(parts.body);
-            updateStreamThinkingDisplay(parts.thinking, cot, snowwingPreflightCot, snowwingCotContext);
-            if (full.length - runawayCheckedLen >= 400) {
-              runawayCheckedLen = full.length;
-              const visibleWords = getCleanWordCount(streamContent.value);
-              if (settings.value.generationTruncationEnabled !== false && visibleWords > runawayCeilingWords) {
-                try { reader.cancel(); } catch (e) { /* 取消失败不影响已收到的内容 */ }
-                const partial = buildPartialStreamResult(full, cot.trim(), {
-                  finishReason: 'runaway-stop',
-                  partialReason: 'runaway-stop',
-                  preflightThinking: snowwingPreflightCot
-                });
-                streamContent.value = partial.text;
-                streamCotContent.value = formatSnowwingCotRecordText(partial.thinking, snowwingCotContext);
-                streamNativeThinking.value = partial.nativeThinking;
-                streamCotActive.value = false;
-                console.warn('[Generate] 可见正文超过失控线，已停止接收:', { visibleWords, runawayCeilingWords });
-                return Object.assign({}, partial, { runawayStopped: true, runawayWords: visibleWords, runawayCeilingWords });
-              }
-            }
-            return pump();
-          }).catch(error => {
-            run.flushPreview=null;
-            if (!isGenerationRunCurrent(runId) || requestController.signal.aborted) throw error;
-            if (!isRecoverableStreamReadError(error)) throw error;
-            const partial = buildPartialStreamResult(full, cot.trim(), {
-              finishReason: streamFinishReason || 'stream-read-error',
-              partialReason: error?.message || 'stream-read-error',
-              preflightThinking: snowwingPreflightCot
-            });
-            const gate = buildAiResponseGate(partial.text, { label: '流式正文片段', minWords: 20, allowTruncated: true });
-            if (!gate.ok) throw error;
-            streamContent.value = partial.text;
-            streamCotContent.value = formatSnowwingCotRecordText(partial.thinking, snowwingCotContext);
-            streamNativeThinking.value = partial.nativeThinking;
-            streamCotActive.value = false;
-            console.warn('[Generate] 流式读取尾段中断，已收束并保留已收到正文:', error);
-            return partial;
-          });
-        }
-        return pump();
+        return readWritingResponse(resp, generationRequest, run, '', snowwingCotContext, snowwingPreflightCot, generationContext.wordCountTarget);
       }
 
       async function handleChapterResult(result) {
@@ -37955,7 +38222,7 @@ function getWritingModelLabel() {
         assertGenerationRunCurrent(runId);
 
         run.flushPreview=null;streamContent.value=p.title+'\n\n'+p.content;
-        await ensureGeneratedChapterSummary(p,{runId,signal:requestController.signal,request:generationRequest,messages:wireSnapshotMessages,usedSecondRound:secondRoundRequested,declined:summaryRepairDeclined});
+        await ensureGeneratedChapterSummary(p,{trace:run.trace,runId,signal:requestController.signal,request:generationRequest,messages:wireSnapshotMessages,usedSecondRound:secondRoundRequested,declined:summaryRepairDeclined});
         assertGenerationRunCurrent(runId);
 
         // 中文注释：单章重 roll——写回目标章主稿；旧稿在此刻才转历史稿，失败或中断时版本列表保持原样。
@@ -37997,7 +38264,7 @@ function getWritingModelLabel() {
           streamCotContent.value = '';
           streamNativeThinking.value = '';
           streamCotActive.value = false;
-          clearInterruptedDraftState('单章重生成完成');
+          if (!await saveWritingResult(run,'单章重生成完成')) return;
           notifyModMemoryChapterChanged(targetCh, 'source-changed-by-reroll');
           markBodyContinuityStale(targetCh);
           updateStoryMemoryFromChapter(targetCh);
@@ -38085,7 +38352,7 @@ function getWritingModelLabel() {
         streamCotContent.value = '';
         streamNativeThinking.value = '';
         streamCotActive.value = false;
-        clearInterruptedDraftState('章节生成完成');
+        if (!await saveWritingResult(run,'章节生成完成')) return;
         archiveSuccessfulNextChapterPrompt(generationContext.promptOverride, runOptions);
         finishPriorityInput(generationContext,runOptions);
         runModEventHandlers('generationFinished', { source: 'doGenerateOne', chapterIndex: visibleChapterNo - 1, chapterNumber: visibleChapterNo, storageChapterIndex, chapterId: newCh.id, chapterTitle: newCh.title || '', remainingCount: Math.max(0, _remainingCount - 1), runId });
@@ -38159,19 +38426,20 @@ function getWritingModelLabel() {
         }
       }
 
-      function handleChapterError(e) {
+      async function handleChapterError(e) {
         if (!isGenerationRunCurrent(runId)) return;
         stopGenTimer();
         const stopReason = e.name === 'AbortError' ? (_generationStopReason || 'abort') : 'error';
         // 中文注释：停止/异常都先抢救可见正文（含被塞进推理通道的情况），再清空缓冲，避免直接抹除。
-        const preserved = captureInterruptedDraftFromStream(e.name === 'AbortError' ? '生成停止保留中断草稿' : '生成异常保留中断草稿', { minLen: 30 });
+        const preserved = captureInterruptedDraftFromStream(e.name === 'AbortError' ? '生成停止保留中断草稿' : '生成异常保留中断草稿', { minLen: 1 });
         const stopPayload = { source: 'doGenerateOne', reason: stopReason, error: e.message || '', preservedLength: preserved ? (interruptedContent.value || '').length : 0 };
         if (e.name === 'AbortError') {
           if (stopReason === 'no-output-timeout') showToast('生成超时，请重试或调整超时时间', 'warning');
           else showToast(preserved ? '已保留已生成内容' : '已停止', 'success');
         } else {
-          showToast(preserved ? '出错但已保留内容' : ('生成失败: ' + e.message), 'error');
+            await reportWritingFailure(run,e,preserved);
         }
+          if (!isGenerationRunCurrent(runId)) return;
         streamContent.value = '';
         finishGenerationRun(runId);
         runModEventHandlers('generationStopped', stopPayload);
@@ -38200,7 +38468,7 @@ function getWritingModelLabel() {
       });
     }
 
-    function saveInterruptedAsChapter() {
+    async function saveInterruptedAsChapter() {
       const p = parseChapter(interruptedContent.value, { chapterNo: visibleChapters.value.length + 1 });
       const hardConstraints = interruptedHardConstraints.value.length
         ? interruptedHardConstraints.value
@@ -38228,7 +38496,10 @@ function getWritingModelLabel() {
         versions: [], activeVersionIdx: 0, createdAt: Date.now(),
         comments: [], isGeneratingComments: false, showComments: false
       });
-      clearInterruptedDraftState('保存中断章节');
+      if (!await clearInterruptedDraftState('保存中断章节')) {
+        showToast('章节仍在本页，写入失败，请立即导出备份','error');
+        return;
+      }
       maybeRemindUnfinishedPlan();
       showToast('已保存为未完成章节', 'success');
       nextTick(() => scrollToChapter(visibleChapters.value.length - 1));
@@ -38330,96 +38601,16 @@ function getWritingModelLabel() {
         captureChapterContextMessages(continueMessages, continueGenerationModel, '中断续写实际发送 messages');
         printAIRequestLogs(continueMessages, continueGenerationModel, '中断续写 messages');
         const adapterInit = buildAdapterRequest(continueRequest, continueMessages, { stream:settings.value.streamEnabled !== false, temperature:1.0, maxTokens:getChapterGenerationMaxTokens(generationContext.wordCountTarget), signal:requestController.signal });
+        adapterInit.trace = run.trace;
+        run.trace.continued=true;
+        run.trace.profileId = continueRequest.profile?.id;
+        run.trace.streaming = adapterInit.stream;
         return fetchAiAdapterResponse(adapterInit);
       })
       .then(async resp => {
         assertGenerationRunCurrent(run.id);
         if (!resp.ok) throw await createApiResponseError(resp, 'API');
-        const adapterId = getAdapterIdForRequest(continueRequest);
-        if (adapterId !== 'openai-chat' && adapterId !== 'openai-compatible') {
-          const parsed = await readAdapterResponse(resp, continueRequest, { stream:settings.value.streamEnabled !== false, onTextDelta:(_delta,full) => { streamContent.value = prev + cleanAIResponse(full); _lastChunk = Date.now(); } });
-          streamContent.value = prev + (parsed.text || '');
-          streamCotActive.value = false;
-          return Object.assign({ thinking:'', nativeThinking:'', truncated:false }, parsed);
-        }
-
-        // 非流式模式
-        if (!resp.headers.get('content-type')?.includes('text/event-stream')) {
-          return resp.json().then(data => {
-            assertGenerationRunCurrent(run.id);
-            const parts = extractAiResponseParts(data);
-            streamContent.value = prev + parts.text;
-            const separated = splitSnowwingCotParts(parts.thinking);
-            const rawCot = separated.cot;
-            streamCotContent.value = formatSnowwingCotRecordText(rawCot, snowwingCotContext);
-            streamNativeThinking.value = [parts.nativeThinking, separated.native].filter(Boolean).join('\n\n').trim();
-            streamCotActive.value = false;
-            return Object.assign({}, parts, { rawText: parts.rawText || parts.text, thinking: rawCot, nativeThinking: streamNativeThinking.value, finishReason: parts.finishReason || '', truncated: parts.truncated === true });
-          });
-        }
-
-        // 流式模式（支持 reasoning_content）
-        const reader = resp.body.getReader();
-        const dec = new TextDecoder();
-        let buf = '', nc = '', cot = '';
-        const streamTextState = {};
-        let streamFinishReason = '';
-        streamCotActive.value = false;
-        function pump() {
-          assertGenerationRunCurrent(run.id);
-          return reader.read().then(r => {
-            assertGenerationRunCurrent(run.id);
-            if (r.done) {
-            const parts = extractResponseReasoningBlocks(nc);
-            const cleanText = cleanAIResponse(parts.body);
-            streamContent.value = prev + cleanText;
-              const separated = splitSnowwingCotParts(parts.thinking, cot.trim());
-              updateStreamThinkingDisplay(parts.thinking, cot, '', snowwingCotContext);
-              streamCotActive.value = false;
-              return { text: cleanText, rawText: parts.body || nc, thinking: separated.cot, nativeThinking: separated.native, finishReason: streamFinishReason, truncated: isAiFinishReasonTruncated(streamFinishReason) };
-            }
-            buf += dec.decode(r.value, { stream: true });
-            const lines = buf.split('\n'); buf = lines.pop();
-            for (const line of lines) {
-              const dd = parseAiStreamEventPayload(line);
-              if (!dd) continue;
-              const fr = getAiResponseFinishReason(dd);
-              if (fr) streamFinishReason = fr;
-              const chunkUsage = extractAiUsage(dd);
-              if (chunkUsage) lastGenerationUsage.value = chunkUsage;
-              const cc = extractAiStreamTextDelta(dd, streamTextState);
-              const rc = extractNativeReasoningFromPayload(dd);
-              if (rc) {
-                cot += rc;
-                streamCotActive.value = true;
-                _lastChunk = Date.now();
-              }
-              if (cc) {
-                nc += cc; _lastChunk = Date.now();
-              }
-            }
-            const parts = extractResponseReasoningBlocks(nc);
-            streamContent.value = prev + cleanAIResponse(parts.body);
-            updateStreamThinkingDisplay(parts.thinking, cot, '', snowwingCotContext);
-            return pump();
-          }).catch(error => {
-            if (!isGenerationRunCurrent(run.id) || requestController.signal.aborted) throw error;
-            if (!isRecoverableStreamReadError(error)) throw error;
-            const partial = buildPartialStreamResult(nc, cot.trim(), {
-              finishReason: streamFinishReason || 'stream-read-error',
-              partialReason: error?.message || 'stream-read-error'
-            });
-            const gate = buildAiResponseGate(partial.text, { label: '流式续写片段', minWords: 20, allowTruncated: true });
-            if (!gate.ok) throw error;
-            streamContent.value = prev + partial.text;
-            streamCotContent.value = formatSnowwingCotRecordText(partial.thinking, snowwingCotContext);
-            streamNativeThinking.value = partial.nativeThinking;
-            streamCotActive.value = false;
-            console.warn('[Continue] 流式读取尾段中断，已收束并保留已收到续写:', error);
-            return partial;
-          });
-        }
-        return pump();
+          return readWritingResponse(resp, continueRequest, run, prev, snowwingCotContext, '', generationContext.wordCountTarget);
       })
       .then(async result => {
         assertGenerationRunCurrent(run.id);
@@ -38557,7 +38748,7 @@ function getWritingModelLabel() {
           return;
         }
         run.flushPreview=null;streamContent.value=p.content;
-        await ensureGeneratedChapterSummary(p,{runId:run.id,signal:requestController.signal,request:continueRequest,messages:continueMessages,usedSecondRound:false});
+        await ensureGeneratedChapterSummary(p,{trace:run.trace,runId:run.id,signal:requestController.signal,request:continueRequest,messages:continueMessages,usedSecondRound:false});
         assertGenerationRunCurrent(run.id);
         visibleChapters.value.forEach(c => c.isExpanded = false);
         chapters.value.push({
@@ -38586,7 +38777,7 @@ function getWritingModelLabel() {
         streamCotContent.value = '';
         streamNativeThinking.value = '';
         streamCotActive.value = false;
-        clearInterruptedDraftState('中断续写完成');
+        if (!await saveWritingResult(run,'中断续写完成')) return;
         applyAutomaticChapterComments(newCh, p.rawComments);
         archiveSuccessfulNextChapterPrompt(generationContext.promptOverride, run.options);
         finishPriorityInput(generationContext,run.options);
@@ -38597,7 +38788,7 @@ function getWritingModelLabel() {
         saveData();
         showToast(p.summaryMissing?'续写正文已保存，但摘要缺失；仍可继续，请补写摘要':'续写完成', p.summaryMissing?'warn':'success');
       })
-      .catch(e => {
+      .catch(async e => {
         if (!isGenerationRunCurrent(run.id)) return;
         stopGenTimer();
         const stopReason = e.name === 'AbortError' ? (_generationStopReason || 'abort') : 'error';
@@ -38607,7 +38798,8 @@ function getWritingModelLabel() {
           preservePlainInterruptedDraft(streamContent.value, '中断续写异常保留草稿');
         }
         if (e.name !== 'AbortError') {
-          showToast('续写失败: ' + e.message + (isInterrupted.value ? '（中断草稿已保留，可继续续写或恢复）' : ''), 'error');
+            await reportWritingFailure(run,e,isInterrupted.value);
+            if (!isGenerationRunCurrent(run.id)) return;
         }
         streamContent.value = '';
         finishGenerationRun(run.id);
@@ -39377,19 +39569,8 @@ function getWritingModelLabel() {
               // 中文注释：优先复用“设定与大纲”模块里已经生成的封面英文标签，避免封面生图前再多调用一次文本 API。
               const tags = R.coverPrompt || ('novel cover, ' + (R.title || '') + ', ' + newBookForm.value.theme + ', atmospheric, detailed background');
               const prof = getActiveProfile();
-              const naiUrl = buildNaiImageRequestUrl(tags, prof, { size:'横图' });
               okStream.value = '正在调用生图API...';
-              let coverBase64 = null;
-              try {
-                const imgResp = await fetch(naiUrl, { signal, cache: 'no-store' });
-                if (imgResp.ok) {
-                  const blob = await imgResp.blob();
-                  coverBase64 = await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
-                }
-              } catch(corsErr) {
-                console.warn('封面fetch受CORS限制, 使用URL直显模式:', corsErr.message);
-              }
-              if (!coverBase64) coverBase64 = naiUrl;
+              const coverBase64=await requestBookImage(tags,prof,'横图',signal);
               R.coverBase64 = coverBase64;
               if (!R.coverBase64) throw new Error('封面未生成成功');
             } catch (e) {
@@ -39410,21 +39591,7 @@ function getWritingModelLabel() {
                 const tags = ch.avatarPrompt || ch._avatarPrompt || ((ch.name || '') + ', character portrait, full body, detailed clothing, expressive pose, novel illustration');
                 ch._avatarPrompt = tags;
                 const prof = getActiveProfile();
-                const naiUrl = buildNaiImageRequestUrl(tags, prof, { size:imageSize.value || '竖图' });
-              let avatarBase64 = null;
-                try {
-                  const imgResp = await fetch(naiUrl, { signal, cache: 'no-store' });
-                  if (imgResp.ok) {
-                    const blob = await imgResp.blob();
-                    avatarBase64 = await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = fail; r.readAsDataURL(blob); });
-                  }
-                } catch(corsErr) {
-                  console.warn('立绘fetch受CORS限制, 使用URL直显模式');
-                }
-                if (!avatarBase64) {
-                  avatarBase64 = naiUrl;
-                  console.log('立绘使用URL直显: ' + (ch.name || '角色'));
-                }
+                const avatarBase64=await requestBookImage(tags,prof,imageSize.value||'竖图',signal);
 
                 if (avatarBase64) ch._avatarBase64 = avatarBase64;
                 if (!ch._avatarBase64) throw new Error('立绘结果为空');
@@ -39781,8 +39948,43 @@ function getWritingModelLabel() {
       return {
         // 中文注释：save 永不 reject 但必须如实返回 {ok} 状态；把失败当成功会让"恢复前自动保存"落空后仍执行覆盖。
         save(snap) { return open().then(db => new Promise(resolve => { const tx = db.transaction('snaps','readwrite'); tx.objectStore('snaps').put(snap); tx.oncomplete = () => resolve({ ok: true }); tx.onerror = () => resolve({ ok: false, error: (tx.error && tx.error.message) || '快照写入失败' }); tx.onabort = () => resolve({ ok: false, error: (tx.error && tx.error.message) || '快照事务被中止' }); })).catch(e => ({ ok: false, error: (e && e.message) || '快照库不可用' })); },
-        list() { return open().then(db => new Promise(ok => { const r = db.transaction('snaps','readonly').objectStore('snaps').getAll(); r.onsuccess = () => { const arr = r.result || []; arr.sort((a,b) => b.timestamp - a.timestamp); ok(arr); }; r.onerror = () => ok([]); })).catch(() => []); },
-        del(id) { return open().then(db => { db.transaction('snaps','readwrite').objectStore('snaps').delete(id); }).catch(() => {}); }
+        async list(bookId) {
+          const db = await open();
+          return new Promise((resolve,reject)=>{
+            const rows = [], tx = db.transaction('snaps','readonly');
+            const request = tx.objectStore('snaps').openCursor();
+            request.onsuccess = () => {
+              const cursor = request.result;
+              if (!cursor) return;
+              const { data, ...row } = cursor.value;
+              if (row.bookId === bookId) rows.push(row);
+              cursor.continue();
+            };
+            tx.oncomplete = () => resolve(rows.sort((a,b)=>b.timestamp-a.timestamp));
+            tx.onabort = () => reject(tx.error || Error('读取快照失败'));
+          });
+        },
+        async get(id) {
+          const db = await open();
+          return new Promise((resolve,reject)=>{
+            const request = db.transaction('snaps').objectStore('snaps').get(id);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+        },
+        async del(id) {
+          const db = await open();
+          return new Promise((resolve,reject)=>{
+            const tx = db.transaction('snaps','readwrite');
+            tx.objectStore('snaps').delete(id);
+            tx.oncomplete = resolve;
+            tx.onabort = () => reject(tx.error || Error('删除快照失败'));
+          });
+        },
+        async removeBook(id) {
+          const rows = await this.list(id);
+          await Promise.all(rows.map(row => this.del(row.id)));
+        }
       };
     })();
 
@@ -39794,10 +39996,16 @@ function getWritingModelLabel() {
     function hasChapterRegenSnapshot(chapterId) { return !!chapters.value.find(chapter=>String(chapter.id)===String(chapterId))?.regenSnapshot || DB.hasRegenSnapshot(currentBookId.value,chapterId); }
     async function loadBookRegenSnapshots(bookId=currentBookId.value,chapterIds) {
       const id=String(bookId||''),book=books.value.find(item=>String(item.id)===id);if(!id||!book)return 0;
-      const pending=(book.chapters||[]).filter(chapter=>(!chapterIds||chapterIds.map(String).includes(String(chapter.id)))&&!chapter.regenSnapshot&&DB.hasRegenSnapshot(id,chapter.id)).map(chapter=>String(chapter.id));
+      const selected = chapterIds && new Set(chapterIds.map(String));
+      const pending=(book.chapters||[]).filter(chapter=>(!selected||selected.has(String(chapter.id)))&&!chapter.regenSnapshot&&DB.hasRegenSnapshot(id,chapter.id)).map(chapter=>String(chapter.id));
       const values=await DB.getRegenSnapshots(id,pending);
       if(pending.some(chapterId=>!values.has(chapterId)))throw Error('部分已保存的请求快照缺失，操作已中止');
-      values.forEach((snapshot,chapterId)=>{const stored=book.chapters?.find(chapter=>String(chapter.id)===chapterId);if(stored)stored.regenSnapshot=snapshot;if(id===String(currentBookId.value)){const active=chapters.value.find(chapter=>String(chapter.id)===chapterId);if(active)active.regenSnapshot=snapshot;}});
+      for (const rows of [book.chapters, ...(id===String(currentBookId.value)?[chapters.value]:[])]) {
+        for (const chapter of rows || []) {
+          const snapshot=values.get(String(chapter.id));
+          if (snapshot) chapter.regenSnapshot=snapshot;
+        }
+      }
       return values.size;
     }
     async function toggleRegenSnapshotView(chapterId) {
@@ -39909,7 +40117,7 @@ function getWritingModelLabel() {
           discussionPrompt: String(discussionPrompt.value || ''),
           oneKeySystemPrompt: String(oneKeySystemPrompt.value || ''),
           dialogueTypes: snapClone(dialogueTypes.value),
-          bookMeta: snapClone({id:currentBook.id,title:currentBook.title,lastModified:currentBook.lastModified,strictTheme:currentBook.strictTheme,interruptedDraft:currentBook.interruptedDraft})
+          bookMeta: snapClone({id:currentBook.id,title:currentBook.title,lastModified:currentBook.lastModified,strictTheme:currentBook.strictTheme,interruptedDraft:currentBook.interruptedDraft,interruptedDrafts:currentBook.interruptedDrafts})
         }),
         chapterCount: chapters.value.length,
         wordCount: totalWordCount.value
@@ -39917,10 +40125,12 @@ function getWritingModelLabel() {
       return SnapshotDB.save(snap);
     }
 
-    function loadSnapshots() {
-      SnapshotDB.list().then(list => {
-        snapshots.value = list.filter(s => s.bookId === currentBookId.value).slice(0, 30);
-      });
+    async function loadSnapshots() {
+      const bookId = currentBookId.value;
+      try {
+        const list = await SnapshotDB.list(bookId);
+        if (currentBookId.value === bookId) snapshots.value = list;
+      } catch { showToast('快照读取失败，请稍后再试','error'); }
     }
 
     function saveSnapshotManually() {
@@ -39962,16 +40172,22 @@ function getWritingModelLabel() {
       // 中文注释：保留快照历史作为下层弹窗；取消确认时可直接回到原恢复按钮和列表位置。
       openConfirm({ title: '恢复快照', message: '确定恢复？当前内容会先自动保存。', confirmText: '恢复' }, () => {
         showSnapshots.value = false;
-        saveSnapshot('恢复前自动保存').then((saveResult) => {
+        const bookId=currentBookId.value;
+        if (snap.bookId !== bookId || !canChangeBranch()) return;
+        saveSnapshot('恢复前自动保存').then(async (saveResult) => {
           if (!saveResult || !saveResult.ok) {
             showToast('恢复已中止：当前内容自动保存失败（' + ((saveResult && saveResult.error) || '存储不可用') + '），请先手动保存快照或导出备份', 'error');
             showSnapshots.value = true;
             return;
           }
           try {
+            const stored = await SnapshotDB.get(snap.id);
+            if (!stored || stored.bookId !== bookId || currentBookId.value !== bookId || !canChangeBranch()) {
+              showToast('快照或当前书籍已变化，恢复已停止','warning');return;
+            }
+            const data = JSON.parse(stored.data);
             resetCharacterDraftReviewForBookChange();
             resetRelationshipGraphState();
-            const data = JSON.parse(snap.data);
             if (data.novel) { novel.value = data.novel; novel.value.volumes = normalizeNovelVolumes(novel.value.volumes); }
             restoreReviewStates({novel:novel.value,outlineRevisions:data.outlineRevisions||[]});
             cancelMemoryWork();
@@ -40027,12 +40243,14 @@ function getWritingModelLabel() {
             // 结果是恢复了旧正文、界面上还挂着另一时刻的中断草稿，或者快照里的草稿凭空消失。
             // 这里让草稿跟随快照：快照有就恢复，快照没有就一并清掉。
             const snapshotDraft = data.bookMeta && typeof data.bookMeta === 'object' ? data.bookMeta.interruptedDraft : null;
+            const draftBook=books.value.find(row=>row.id===currentBookId.value);
+            if(draftBook)draftBook.interruptedDrafts=deepClone(data.bookMeta?.interruptedDrafts || []);
             const draftRestored = applyImportedInterruptedDraft(snapshotDraft, currentBookId.value);
             selectedWorkbenchCharacterId.value = '';
             resetCharacterStateDraft();
             repairDanglingCharacterReferences();
             repairStoryBibleReferences();
-            saveDataNow('恢复快照');
+            if (!await saveDataNow('恢复快照') || currentBookId.value!==bookId) return;
             showToast('已恢复' + (draftRestored ? '，并恢复了该快照里的中断草稿' : ''), 'success');
           } catch(e) { console.error('[Snapshot] 恢复失败:', e); showToast('恢复失败', 'error'); }
         });
@@ -40655,6 +40873,7 @@ function getWritingModelLabel() {
           // 中文注释：「停止生成」保留下来的中断草稿可能有几千字，原来不在全量备份里，
           // 用户按提示导出备份再恢复，恰好把这份还没落章的正文丢了。只进全量备份，不进干净分享稿。
           interruptedDraft: buildCurrentInterruptedDraftRecord(),
+          interruptedDrafts: exClone(books.value.find(row=>row.id===currentBookId.value)?.interruptedDrafts || []),
           _imageCache: imageCache
         };
         if(data.branchList.length>1){if(imageBackupFailed||!saved)showToast(imageBackupFailed?'图片缓存读取失败，本次备份不含图片缓存，请另存重要图片':'浏览器保存失败，本次将从内存导出，请保管下载文件','warning');initTransfer('book-export',data,'导出书籍分支',(data.novel.title||'未命名书稿')+'_全量备份.json');return;}
@@ -40710,7 +40929,14 @@ function getWritingModelLabel() {
           novel: isContentOnly ? { title } : { title, worldView: cleanBookExportWorldView(novel.value.worldView) },
           chapters: buildCleanBookExportChapters()
         };
-        if(branchList.value.length>1){data.branchList=snapshotForSerialize(branchList.value);data.chapters=data.chapters.map((ch,index)=>({...ch,id:chapters.value[index].id,branchId:chapters.value[index].branchId||'main'}));initTransfer('book-export',data,'导出书籍分支',title+(isContentOnly?'_正文':'_分享书稿')+'.json');return;}
+        if (branchList.value.length > 1) {
+          // 仅导出还原谱系需要的字段，作者的分支走向和内部配置不随分享稿发送。
+          data.branchList = branchList.value.map(({id,name,parentId,forkIndex,forkChapterId,forkFromChapterId,createdAt}) =>
+            ({id,name,parentId,forkIndex,forkChapterId,forkFromChapterId,createdAt}));
+          data.chapters = data.chapters.map((ch,index)=>({...ch,id:chapters.value[index].id,branchId:chapters.value[index].branchId||'main'}));
+          initTransfer('book-export',data,'导出书籍分支',title+(isContentOnly?'_正文':'_分享书稿')+'.json');
+          return;
+        }
         showToast('正在打包数据...', 'info');
         const jsonStr = JSON.stringify(data, null, 2);
         const blob = new Blob([jsonStr], { type: 'application/json' });
@@ -42216,40 +42442,7 @@ function getWritingModelLabel() {
     const isGeneratingCoverTags = ref(false);
     const isGeneratingCover = ref(false);
 
-    // 生图技术质量检测：响应、MIME、文件大小和可解码尺寸均合格；首轮不合格自动重试一次。
-    async function fetchImageWithQualityCheck(url, signal, label = '图片') {
-      let lastError = null;
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        try {
-          const imageController = new AbortController();
-          const relay = () => { try { imageController.abort(signal?.reason || new DOMException('请求已停止','AbortError')); } catch { imageController.abort(); } };
-          if (signal) { if (signal.aborted) relay(); else signal.addEventListener('abort', relay, { once:true }); }
-          const timer = setTimeout(() => { try { imageController.abort(new DOMException('生成超时，请重试或调整超时时间','TimeoutError')); } catch { imageController.abort(); } }, normalizeNoOutputTimeout(settings.value.noOutputTimeoutSec) * 1000);
-          console.info('[NAI image request]', { endpoint:new URL(url, location.href).origin + new URL(url, location.href).pathname, model:new URL(url, location.href).searchParams.get('model'), params:[...new URL(url, location.href).searchParams.keys()], token:'[REDACTED]' });
-          const response = await fetch(url, { cache:'no-store', signal:imageController.signal });
-          clearTimeout(timer); if (signal) signal.removeEventListener('abort', relay);
-          if (!response.ok) throw new Error(label + '请求失败（HTTP ' + response.status + '）');
-          const blob = await response.blob();
-          if (!/^image\//i.test(blob.type || '') || blob.size < 128) throw new Error(label + '返回内容不是有效图片');
-          const dimensions = await new Promise((resolve, reject) => {
-            const objectUrl = URL.createObjectURL(blob);
-            const image = new Image();
-            image.onload = () => { URL.revokeObjectURL(objectUrl); resolve({ width:image.naturalWidth, height:image.naturalHeight }); };
-            image.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error(label + '无法解码')); };
-            image.src = objectUrl;
-          });
-          if (dimensions.width < 64 || dimensions.height < 64) throw new Error(label + '尺寸过小');
-          const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob); });
-          return { dataUrl, width:dimensions.width, height:dimensions.height, attempts:attempt, checked:true };
-        } catch (error) {
-          if (error?.name === 'AbortError') throw error;
-          if (!/Failed to fetch|NetworkError|network|CORS|跨域/i.test(String(error?.message || ''))) error.qualityFailure = true;
-          lastError = error;
-          if (attempt < 2) continue;
-        }
-      }
-      throw lastError || new Error(label + '质量检测失败');
-    }
+
 	
     // ═══ 新增：封面关键词提取 ═══
     async function generateCoverTags() {
@@ -42281,7 +42474,7 @@ function getWritingModelLabel() {
     // ═══ 新增：从已有关键词生成封面图 ═══
     async function generateCoverFromTags() {
       if (!coverPromptTags.value) { showToast('请先提取或编辑封面关键词', 'error'); return; }
-      if (!imageGenKey.value) { showToast('请配置生图密钥', 'error'); return; }
+      if (!imageReady.value) { showToast('请配置生图密钥', 'error'); return; }
       if (isGeneratingCover.value || isGeneratingCoverTags.value) { showToast('封面任务正在运行，请等待当前任务完成', 'info'); return; }
       const run = beginBookScopedAiRun('cover-image');
       if (!run) return;
@@ -42289,23 +42482,10 @@ function getWritingModelLabel() {
       try {
         showToast('正在生成封面...', 'info');
         const prof = getActiveProfile();
-        const naiUrl = getNaiBaseUrl() + '/generate?tag=' + encodeURIComponent(coverPromptTags.value)
-          + '&token=' + imageGenKey.value
-          + '&model=' + encodeURIComponent(prof.model || 'nai-diffusion-4-5-full')
-          + '&artist=' + encodeURIComponent(prof.artist || '')
-          + '&size=' + encodeURIComponent('横图')
-          + '&steps=' + (prof.steps || 40) + '&scale=' + (prof.scale || 6)
-          + '&sampler=' + encodeURIComponent(prof.sampler || 'k_dpmpp_2m_sde')
-          + '&negative=' + encodeURIComponent(prof.neg || '')
-          + '&cfg=' + (prof.cfg || 0)
-          + '&noise_schedule=' + encodeURIComponent(prof.noise || 'karras');
-        let coverBase64 = naiUrl;
-        try { coverBase64 = (await fetchImageWithQualityCheck(naiUrl, run.controller.signal, '封面')).dataUrl; }
-        catch (error) { if (error?.name === 'AbortError' || error?.qualityFailure) throw error; console.warn('[ImageQuality] 封面跨域检测不可用，保留直链:', error); }
+        const coverBase64 = await requestBookImage(coverPromptTags.value,prof,'横图',run.controller.signal);
         if (!isBookScopedAiRunCurrent(run)) return;
         coverImage.value = coverBase64;
-        saveData();
-        showToast('封面已生成！', 'success');
+        await saveWithFeedback('保存封面','封面已生成！');
       } catch (e) {
         if (e?.name === 'AbortError' || !isBookScopedAiRunCurrent(run)) return;
         showToast('封面生成失败: ' + e.message, 'error');
@@ -42316,7 +42496,7 @@ function getWritingModelLabel() {
     }
 
     async function generateCoverImage() {
-      if (!imageGenKey.value) { showToast('请先配置生图密钥', 'error'); return; }
+      if (!imageReady.value) { showToast('请先配置生图密钥', 'error'); return; }
       if (isGeneratingCover.value || isGeneratingCoverTags.value) { showToast('封面任务正在运行，请等待当前任务完成', 'info'); return; }
       const request = requireModuleRequest('imagetext', '图片文本 API');
       if (!request) return;
@@ -42334,26 +42514,13 @@ function getWritingModelLabel() {
 
         showToast('正在生成封面...', 'info');
         const prof = getActiveProfile();
-        const naiUrl = getNaiBaseUrl() + '/generate?tag=' + encodeURIComponent(tags)
-          + '&token=' + imageGenKey.value
-          + '&model=' + encodeURIComponent(prof.model || 'nai-diffusion-4-5-full')
-          + '&artist=' + encodeURIComponent(prof.artist || '')
-          + '&size=' + encodeURIComponent('横图')
-          + '&steps=' + (prof.steps || 40) + '&scale=' + (prof.scale || 6)
-          + '&sampler=' + encodeURIComponent(prof.sampler || 'k_dpmpp_2m_sde')
-          + '&negative=' + encodeURIComponent(prof.neg || '')
-          + '&cfg=' + (prof.cfg || 0)
-          + '&noise_schedule=' + encodeURIComponent(prof.noise || 'karras');
-        let coverBase64 = naiUrl;
-        try { coverBase64 = (await fetchImageWithQualityCheck(naiUrl, run.controller.signal, '封面')).dataUrl; }
-        catch (error) { if (error?.name === 'AbortError' || error?.qualityFailure) throw error; console.warn('[ImageQuality] 封面跨域检测不可用，保留直链:', error); }
+        const coverBase64 = await requestBookImage(tags,prof,'横图',run.controller.signal);
 
         if (!coverBase64) throw new Error('封面生图失败');
         if (!isBookScopedAiRunCurrent(run)) return;
         coverImage.value = coverBase64;
 
-        saveData();
-        showToast('封面已生成！', 'success');
+        await saveWithFeedback('保存封面','封面已生成！');
       } catch (e) {
         if (e?.name === 'AbortError' || !isBookScopedAiRunCurrent(run)) return;
         showToast('封面生成失败: ' + sanitizeApiErrorDetail(e.message || e), 'error');
@@ -42400,7 +42567,7 @@ function getWritingModelLabel() {
     async function generateCharAvatarImage(ci) {
       const char = structuredCharacters.value[ci];
       if (!char || !char.avatarPrompt) { showToast('请先提取或编辑生图关键词', 'error'); return; }
-      if (!imageGenKey.value) { showToast('请配置生图密钥', 'error'); return; }
+      if (!imageReady.value) { showToast('请配置生图密钥', 'error'); return; }
       if (isGeneratingAvatar.value || isGeneratingAvatarTags.value) { showToast('角色立绘任务正在运行，请等待当前任务完成', 'info'); return; }
       const run = beginBookScopedAiRun('avatar-image:' + String(char.id || ci));
       if (!run) return;
@@ -42410,23 +42577,11 @@ function getWritingModelLabel() {
         showToast('正在生成立绘...', 'info');
         const tags = char.avatarPrompt;
         const prof = getActiveProfile();
-        const naiUrl = getNaiBaseUrl() + '/generate?tag=' + encodeURIComponent(tags)+ '&token=' + imageGenKey.value
-          + '&model=' + encodeURIComponent(prof.model || 'nai-diffusion-4-5-full')
-          + '&artist=' + encodeURIComponent(prof.artist || '')
-          + '&size=' + encodeURIComponent(imageSize.value || '竖图')
-          + '&steps=' + (prof.steps || 40) + '&scale=' + (prof.scale || 6)
-          + '&sampler=' + encodeURIComponent(prof.sampler || 'k_dpmpp_2m_sde')
-          + '&negative=' + encodeURIComponent(prof.neg || '')
-          + '&cfg=' + (prof.cfg || 0)
-          + '&noise_schedule=' + encodeURIComponent(prof.noise || 'karras');
-        let base64 = naiUrl;
-        try { base64 = (await fetchImageWithQualityCheck(naiUrl, run.controller.signal, '角色立绘')).dataUrl; }
-        catch (error) { if (error?.name === 'AbortError' || error?.qualityFailure) throw error; console.warn('[ImageQuality] 立绘跨域检测不可用，保留直链:', error); }
+        const base64 = await requestBookImage(tags,prof,imageSize.value||'竖图',run.controller.signal);
         if (!isBookScopedAiRunCurrent(run) || !structuredCharacters.value.some(item => item === char || item?.id === char.id)) return;
         char.avatarBase64 = base64;
         await ImageStore.set('avatar_' + char.id, { base64, tag: tags, timestamp: Date.now() });
-        saveData();
-        showToast('立绘生成完成！', 'success');
+        await saveWithFeedback('保存立绘','立绘生成完成！');
       } catch (e) {
         if (e?.name === 'AbortError' || !isBookScopedAiRunCurrent(run)) return;
         showToast('立绘生成失败: ' + e.message, 'error');
@@ -42440,7 +42595,7 @@ function getWritingModelLabel() {
     async function generateCharAvatar(ci) {
       const char = structuredCharacters.value[ci];
       if (!char) return;
-      if (!imageGenKey.value) { showToast('请先在设置中配置生图密钥', 'error'); return; }
+      if (!imageReady.value) { showToast('请先在设置中配置生图密钥', 'error'); return; }
       if (isGeneratingAvatar.value || isGeneratingAvatarTags.value) { showToast('角色立绘任务正在运行，请等待当前任务完成', 'info'); return; }
       const request = requireModuleRequest('imagetext', '图片文本 API');
       if (!request) return;
@@ -42465,20 +42620,7 @@ function getWritingModelLabel() {
         // 第2步：调用NAI生图
         showToast('正在生成立绘...', 'info');
         const prof = getActiveProfile();
-        const naiUrl = getNaiBaseUrl() + '/generate?tag=' + encodeURIComponent(tags)
-          + '&token=' + imageGenKey.value
-          + '&model=' + encodeURIComponent(prof.model || 'nai-diffusion-4-5-full')
-          + '&artist=' + encodeURIComponent(prof.artist || '')
-          + '&size=' + encodeURIComponent(imageSize.value || '竖图')
-          + '&steps=' + (prof.steps || 40) + '&scale=' + (prof.scale || 6)
-          + '&sampler=' + encodeURIComponent(prof.sampler || 'k_dpmpp_2m_sde')
-          + '&negative=' + encodeURIComponent(prof.neg || '')
-          + '&cfg=' + (prof.cfg || 0)
-          + '&noise_schedule=' + encodeURIComponent(prof.noise || 'karras');
-
-        let base64 = naiUrl;
-        try { base64 = (await fetchImageWithQualityCheck(naiUrl, run.controller.signal, '角色立绘')).dataUrl; }
-        catch (error) { if (error?.name === 'AbortError' || error?.qualityFailure) throw error; console.warn('[ImageQuality] 立绘跨域检测不可用，保留直链:', error); }
+        const base64 = await requestBookImage(tags,prof,imageSize.value||'竖图',run.controller.signal);
 		
         if (!base64) throw new Error('生图失败：无法获取图片');
         if (!isBookScopedAiRunCurrent(run) || !structuredCharacters.value.some(item => item === char || item?.id === char.id)) return;
@@ -42486,8 +42628,7 @@ function getWritingModelLabel() {
         char.avatarBase64 = base64;
         // 也存到图片缓存
         await ImageStore.set('avatar_' + char.id, { base64: base64, tag: tags, timestamp: Date.now() });
-        saveData();
-        showToast('立绘生成完成！', 'success');
+        await saveWithFeedback('保存立绘','立绘生成完成！');
       } catch (e) {
         if (e?.name === 'AbortError' || !isBookScopedAiRunCurrent(run)) return;
         showToast('立绘生成失败: ' + sanitizeApiErrorDetail(e.message || e), 'error');
@@ -42975,6 +43116,7 @@ function getWritingModelLabel() {
       window.addEventListener('keydown', handleKeydown);
       mainScroll.value?.addEventListener('scroll', handleImmersiveScroll, { passive:true });
       document.addEventListener('click', handleAnimatedDetailsSummaryClick, true);
+      document.addEventListener('visibilitychange', saveWhenHidden);
       window.addEventListener('beforeunload', handleBeforeUnloadSave);
 
       // 加载缓存的模型列表
@@ -42994,13 +43136,16 @@ function getWritingModelLabel() {
       console.log('%c全部模块已加载', 'color:#16a34a;font-size:12px');
     });
 
+    function saveWhenHidden() {
+      if (document.visibilityState === 'hidden' && !skipClosingWrite && !libraryPersistenceRunning && requestedLibraryWrite > completedLibraryWrite) persistLibraryNow('切至后台');
+    }
     function handleBeforeUnloadSave() {
       if(summaryBackfillJob)stopSummaryBackfill();
       // 中文注释：页面关闭前先写同步 localStorage 兜底，再尽力写 IndexedDB，降低关闭浏览器后丢稿概率。
-      if (storageLoadFailed) return;
+      if (storageLoadFailed || skipClosingWrite) return;
       // 中文注释：关闭页面时若正在生成，先把流式已收到的正文（含被塞进推理通道的情况）抢救为中断草稿，避免关页丢稿。
       if (isGenerating.value) {
-        try { captureInterruptedDraftFromStream('页面关闭前保留流式草稿', { minLen: 1 }); } catch (e) {}
+        try { _activeGenerationRun?.flushPreview?.(); captureInterruptedDraftFromStream('页面关闭前保留流式草稿', { minLen: 1 }); } catch (e) {}
         requestedLibraryWrite += 1;
       }
       // 已持久化且没有流式草稿时，关闭不再重复同步、拼全库和 JSON 序列化。
@@ -43008,12 +43153,18 @@ function getWritingModelLabel() {
       try {
         // buildLibrarySnapshot 会同步当前书；关闭链路不再在其前重复执行一次全书同步。
         const library = buildLibrarySnapshot();
-        // 关页来不及等异步校验，但 revision 仍要推进，否则另一标签下次写入检测不到本次覆盖。
+        // 关闭前的异步写入也要在事务内检查版本，防止旧页覆盖新页。
         const nextRevision = _lastKnownLibraryRevision + 1;
         library.revision = nextRevision;
         saveEmergencyBackup(library, '页面关闭前兜底');
-        DB.saveLibrary(library,nextRevision,CONNECTION_CREDENTIALS_DB_KEY,JSON.stringify(connectionCredentials.value)).catch(e => console.error('[Save] beforeunload fallback failed:', e));
-        _lastKnownLibraryRevision = nextRevision;
+        if (libraryPersistenceRunning) return;
+        const closingWrite = requestedLibraryWrite;
+        DB.saveLibrary(library,nextRevision,CONNECTION_CREDENTIALS_DB_KEY,JSON.stringify(connectionCredentials.value)).then(() => {
+          // 用户取消关页后仍可编辑。只在本次事务提交后承认自己的版本，不能误报其他标签页冲突。
+          _lastKnownLibraryRevision = Math.max(_lastKnownLibraryRevision, nextRevision);
+          completedLibraryWrite = Math.max(completedLibraryWrite, closingWrite);
+        }).catch(e => console.error('[Save] beforeunload fallback failed:', e));
+
       } catch(e) { console.error('[Save] beforeunload failed:', e); }
     }
 
@@ -43032,6 +43183,7 @@ function getWritingModelLabel() {
       mainScroll.value?.removeEventListener('scroll', handleImmersiveScroll);
       resetImmersiveTools();
       document.removeEventListener('click', handleAnimatedDetailsSummaryClick, true);
+      document.removeEventListener('visibilitychange', saveWhenHidden);
       window.removeEventListener('beforeunload', handleBeforeUnloadSave);
       destroyMoyunModalCoordinator();
       if (_genTimer) { clearInterval(_genTimer); _genTimer = null; }
@@ -43243,7 +43395,7 @@ function getWritingModelLabel() {
       generateSummaryRange, deleteSummary,
       // ── Part 3: 图片 ──
       IMAGE_WORLDBOOK_FIELDS, getImageWorldbookValue, setImageWorldbookValue, restoreImageWorldbookField, buildImageWorldbookInstruction,
-      imageGenEnabled, imageGenKey, imageSize, imageCountPerChapter, normalizeImageCount, naiCallMode, getNaiBaseUrl, coverImage, isGeneratingCover, generateCoverImage, imagePromptTemplate, avatarPromptTemplate,
+      isSta1nImageSite, imageSite, imageModels, imageConnections, imageReady, selectImageSite, listImageModels, imageGenEnabled, imageGenKey, imageSize, imageCountPerChapter, normalizeImageCount, naiCallMode, getNaiBaseUrl, coverImage, isGeneratingCover, generateCoverImage, imagePromptTemplate, avatarPromptTemplate,
       coverPromptTags, isGeneratingCoverTags, generateCoverTags, generateCoverFromTags,isGeneratingAvatarTags, generateCharAvatarTags, generateCharAvatarImage,
       imageProfiles, activeProfileId, getActiveProfile,
 
@@ -43272,7 +43424,7 @@ function getWritingModelLabel() {
       activeSettingsTab, settingsTabs, settingsSearchQuery, settingsSearchFocused, settingsSearchActiveIndex, settingsSearchResults, settingsModuleLocations, settingsContextWorkbenchLocations, teamBookRoutesOpen, teamBookRouteConfig:TEAM_BOOK_ROUTE_CONFIG, getTeamBookUnifiedRouteMode, setTeamBookUnifiedRoute, getTeamBookRouteSummary, setTeamBookApplyRoutesToExisting, openTeamBookRouteSettings,
       resetSettingsSearchResults, closeSettingsSearch, handleSettingsSearchKeydown, navigateToSettingsSearchResult, navigateToSettingsModuleLocation,
       connectionCenterTab, connectionProfileEditorOpen, connectionProfileEditorMode, connectionProfileDraft, connectionProfileDraftError, connectionProfileTesting, connectionProfileTestResult, connectionProfileModelTestResult, connectionProfileModelDiscovery, expandedConnectionProfileId, expandedModuleRouteKey,
-      getProviderTemplate, getConnectionProfile, getConnectionProfileStatus, getConnectionProfileDisplay, getEffectiveDefaultConnectionProfile, getEffectiveDefaultConnectionProfileId, getAssignableConnectionProfiles, getConnectionProfileBrowserCompatibilityIssue, getModuleRouteProfileId, getModuleRouteSelection, getTeamBookUnifiedRouteMode, setTeamBookUnifiedRoute, getTeamBookRouteSummary, setTeamBookApplyRoutesToExisting, openTeamBookRouteSettings, getSupplementFollowProfile, setModuleRouteProfile, resetModuleRoutes, openConnectionProfileEditor, closeConnectionProfileEditor, requestCloseConnectionProfileEditor, updateConnectionProfileDraftTemplate, invalidateConnectionProfileDraftTest, invalidateConnectionProfileModelTest, updateConnectionProfileDraftManualModel, fetchConnectionProfileModels, isConnectionProfileDiscoveredModelSelected, selectConnectionProfileDiscoveredModel, testConnectionProfileDraft, testConnectionProfileModelDraft, saveConnectionProfileDraft, setDefaultConnectionProfile, toggleConnectionProfile, deleteConnectionProfile, buildConnectionScheme, exportConnectionScheme, importConnectionSchemeText, importConnectionSchemeFile, sanitizeApiErrorDetail,
+      writingTimingText, setConnectionStreaming, getProviderTemplate, getConnectionProfile, getConnectionProfileStatus, getConnectionProfileDisplay, getEffectiveDefaultConnectionProfile, getEffectiveDefaultConnectionProfileId, getAssignableConnectionProfiles, getConnectionProfileBrowserCompatibilityIssue, getModuleRouteProfileId, getModuleRouteSelection, getTeamBookUnifiedRouteMode, setTeamBookUnifiedRoute, getTeamBookRouteSummary, setTeamBookApplyRoutesToExisting, openTeamBookRouteSettings, getSupplementFollowProfile, setModuleRouteProfile, resetModuleRoutes, openConnectionProfileEditor, closeConnectionProfileEditor, requestCloseConnectionProfileEditor, updateConnectionProfileDraftTemplate, invalidateConnectionProfileDraftTest, invalidateConnectionProfileModelTest, updateConnectionProfileDraftManualModel, fetchConnectionProfileModels, isConnectionProfileDiscoveredModelSelected, selectConnectionProfileDiscoveredModel, testConnectionProfileDraft, testConnectionProfileModelDraft, saveConnectionProfileDraft, setDefaultConnectionProfile, toggleConnectionProfile, deleteConnectionProfile, buildConnectionScheme, exportConnectionScheme, importConnectionSchemeText, importConnectionSchemeFile, sanitizeApiErrorDetail,
       imageKeyInfo, modelConnectionStatus, testApiConnection, fetchModels, filteredModels, selectMainModel, applyManualMainModel, handleSettingsTabKeydown, handleModelListKeydown, toggleStream,
       checkImageKey, addImageProfile, deleteImageProfile,
 	  

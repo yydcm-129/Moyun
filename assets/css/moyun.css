@@ -2195,3 +2195,5 @@ img[role="button"]:focus-visible {
   [data-moyun-workbench="detailed-outline"] .moyun-do-textarea{font-size:15px!important;line-height:1.65!important}
   [data-moyun-workbench="detailed-outline"] .moyun-do-reading{font-size:15px}
 }
+
+[data-moyun-region="editor"] .chapter-card-header button, [data-moyun-region="editor"] .card button, .interrupted-draft-actions button {min-height:44px}

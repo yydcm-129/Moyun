@@ -16,6 +16,8 @@
 
 公测网页标题与顶部显示公测身份；「全局设置 → 关于」可核对当前站点、打开两站及[提交公测反馈](https://github.com/yydcm-129/Moyun/issues)。两站的书库和接口配置独立，不会自动同步。[公测与反馈说明](docs/PUBLIC_TESTING.md)
 
+**1227 公测追加更新**　接口中断后可继续生成、保存已有正文或主动重新生成。连接可单独关闭流式输出。在生图设置里选站点和模型即可复用连接密钥。见[操作指南](docs/ONLINE_VERSION_USER_GUIDE.md)和[检测记录](docs/V0.0.20_RECOVERY_1227_REPORT.md)。
+
 **1218 公测**　从「预设 → 文风设置」可直接用喜欢的整章或段落提炼文风。导入书外范文时，请先下载[文风蒸馏器 1.6](https://yydcm-129.github.io/Moyun/mods/文风蒸馏器1.6_喜欢与本书固定版.json)，在「全局设置 → 插件」导入 JSON。[使用说明](docs/V0.0.20_NATIVE_STYLE_REPORT.md) · [公测记录](docs/V0.0.20_STYLE_1218_RELEASE_REPORT.md)
 
 v0.0.20 汇集近期记忆基础模式、辅助设置、生图世界书、角色分类与批量修改、长书保存优化、错误诊断和手机细纲调整。增强检索与自动向量调用已暂停，历史数据保留。当前正式发布候选及公告、检测和上线状态见[1206 发布报告](docs/V0.0.20_STABLE_RELEASE_1206_REPORT.md)；历史轮次结果见[公测回执](docs/V0.0.20_RELEASE_REPORT.md)。
@@ -101,7 +103,7 @@ Moyun/
 
 ## 维护者发布前门禁
 
-应用或接口改动完成后，至少执行：
+日常修复先按[回归验收矩阵](docs/REGRESSION.md)跑对应专项。发布前执行下面的完整检查。在 Windows PowerShell 中可用 `npm.cmd` 代替 `npm`。
 
 ```powershell
 npm run build
@@ -111,7 +113,7 @@ npm run gate
 npm run gate:browser
 ```
 
-部署后还必须运行 `npm run gate:release -- --site public`；获用户确认并发布正式站后运行 `npm run gate:release`。需要本机代理时追加 `--proxy http://127.0.0.1:7890`。线上门禁同时检查仓库站点入口、文件指纹、手机和平板布局，分站证据见 `.ui-check/release-gate/`。
+部署后还必须运行 `npm run gate:release -- --site public`；获用户确认并发布正式站后运行 `npm run gate:release`。仅在本轮已授权使用 GitHub 代理时追加 `--proxy http://127.0.0.1:7890`。线上门禁同时检查仓库站点入口、文件指纹、手机和平板布局，分站证据见 `.ui-check/release-gate/`。
 
 门禁使用仓库内的脚本；浏览器回归使用已有 Edge 和隔离临时档案，不读取日常书库、不调用在线模型。只有 `.ui-check/gate-report.json` 显示 `passed=true`，且没有失败或跳过步骤、用户已明确批准上线，才可以选择性暂存本轮文件、提交并推送。上传目标和线上复验见 [部署流程](docs/DEPLOYMENT.md)；不要使用 `git add .`。旧的 `output/bug-audit/` 脚本不再作为发布门禁。
 

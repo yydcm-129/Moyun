@@ -12,7 +12,7 @@ assert.ok(start >= 0 && end > start, 'close handler exists');
 function run(options = {}) {
   const calls = [];
   const context = {
-    summaryBackfillJob: null, storageLoadFailed: false,
+    summaryBackfillJob: null, libraryPersistenceRunning:false, _activeGenerationRun:null, skipClosingWrite: false, storageLoadFailed: false,
     isGenerating: { value: !!options.generating },
     requestedLibraryWrite: options.requested ?? 4,
     completedLibraryWrite: options.completed ?? 4,
@@ -35,12 +35,15 @@ test('已保存且无生成草稿时关闭不再同步或序列化整库', () =>
   assert.deepEqual(calls, []);
 });
 
-test('有未保存修改时仍写应急备份并推进版本号', () => {
+test('有未保存修改时仍写应急备份并推进版本号', async () => {
   const { calls, context } = run({ requested: 5, completed: 4 });
   assert.deepEqual(calls.filter(call => typeof call === 'string'), ['build', 'sync', 'emergency']);
   const save=calls.find(Array.isArray);
   assert.equal(save[0],'saveLibrary');assert.equal(save[1].revision,10);assert.equal(save[2],10);assert.equal(save[3],'credentials');
-  assert.equal(context._lastKnownLibraryRevision, 10);
+  assert.equal(context._lastKnownLibraryRevision, 9,'未完成事务前不能谎报内存已保存');
+  await Promise.resolve();
+  assert.equal(context._lastKnownLibraryRevision,10,'关页取消后仍须记住已提交的版本');
+  assert.equal(context.completedLibraryWrite,5);
 });
 
 test('关闭时仍生成中会先抢救草稿再触发应急保存', () => {
@@ -51,7 +54,7 @@ test('关闭时仍生成中会先抢救草稿再触发应急保存', () => {
 
 test('同步关页兜底包含早期章节编辑草稿及最后三章', () => {
   const saved = new Map();
-  const context = { emergencyBackupSequence: 0, localStorage: { setItem:(key,value)=>saved.set(key,value) },
+  const context = { pendingChapterEdits: new Map(), emergencyBackupSequence: 0, localStorage: { setItem:(key,value)=>saved.set(key,value) },
     getEmergencyBackupStorageKey:()=> 'existing-emergency-key', console };
   vm.createContext(context);
   const from = source.indexOf('    function saveEmergencyBackup(');

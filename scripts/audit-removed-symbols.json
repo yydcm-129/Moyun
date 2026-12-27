@@ -18,6 +18,7 @@
     {"name":"splitMemoryBlocks","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"},
     {"name":"getCurrentMemoryBlocks","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"},
     {"name":"memoryTokens","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"},
+    {"name":"fetchImageWithQualityCheck","reason":"复用现有图片解码校验，避免重复请求及保存密钥直链","step":"v20 1227"},
     {"name":"memoryKeywordScore","reason":"停用增强记忆后已无调用，删除无用分块和评分代码","step":"v20 基础记忆恢复"}
   ]
 }

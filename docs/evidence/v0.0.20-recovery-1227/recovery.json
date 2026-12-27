@@ -1,0 +1,241 @@
+[
+  {
+    "name": "同包损坏与关联导出",
+    "result": {
+      "requests": [
+        {
+          "path": "/v1/chat/completions",
+          "model": "chat",
+          "stream": true,
+          "auth": true
+        }
+      ],
+      "partial": 4800,
+      "chapters": 0,
+      "toast": "生成失败：接口返回损坏的 JSON。已保留内容",
+      "writing": {
+        "continued": false,
+        "streaming": true,
+        "retained": true,
+        "saved": true,
+        "failure": "format",
+        "elapsed": 228,
+        "received": 4800,
+        "prepare": 148,
+        "response": 2,
+        "thinking": 148,
+        "output": 0,
+        "parse": 7,
+        "save": 17,
+        "supplement": null,
+        "summary": null,
+        "firstText": 8
+      },
+      "linked": [
+        "APP",
+        "API"
+      ],
+      "safe": true
+    }
+  },
+  {
+    "name": "中断操作 1280",
+    "result": {
+      "width": 1280,
+      "overflow": false,
+      "buttons": [
+        {
+          "name": "放弃内容",
+          "y": 379.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "重新生成",
+          "y": 379.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "保存为章节",
+          "y": 379.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "继续生成",
+          "y": 379.5,
+          "h": 44,
+          "hit": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "中断操作 1024",
+    "result": {
+      "width": 1024,
+      "overflow": false,
+      "buttons": [
+        {
+          "name": "放弃内容",
+          "y": 378.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "重新生成",
+          "y": 378.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "保存为章节",
+          "y": 378.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "继续生成",
+          "y": 378.5,
+          "h": 44,
+          "hit": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "中断操作 390",
+    "result": {
+      "width": 390,
+      "overflow": false,
+      "buttons": [
+        {
+          "name": "放弃内容",
+          "y": 384.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "重新生成",
+          "y": 384.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "保存为章节",
+          "y": 384.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "继续生成",
+          "y": 436.5,
+          "h": 44,
+          "hit": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "中断操作 320",
+    "result": {
+      "width": 320,
+      "overflow": false,
+      "buttons": [
+        {
+          "name": "放弃内容",
+          "y": 336.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "重新生成",
+          "y": 336.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "保存为章节",
+          "y": 388.5,
+          "h": 44,
+          "hit": true
+        },
+        {
+          "name": "继续生成",
+          "y": 388.5,
+          "h": 44,
+          "hit": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "刷新和切换分支",
+    "result": [
+      4800,
+      0,
+      true
+    ]
+  },
+  {
+    "name": "记住单连接非流式并续写",
+    "result": {
+      "calls": [
+        {
+          "path": "/v1/chat/completions",
+          "model": "chat",
+          "stream": false,
+          "auth": true
+        }
+      ],
+      "toast": "续写正文已保存，但摘要缺失；仍可继续，请补写摘要",
+      "length": 5041,
+      "timing": {
+        "prepare": 18,
+        "response": 6,
+        "thinking": null,
+        "firstText": null,
+        "output": null,
+        "parse": 6,
+        "save": 94,
+        "supplement": null,
+        "summary": null
+      }
+    }
+  },
+  {
+    "name": "站点模型与回图",
+    "result": {
+      "models": [
+        "image-demo"
+      ],
+      "calls": [
+        {
+          "path": "/v1/models",
+          "auth": true
+        },
+        {
+          "path": "/v1/images/generations",
+          "model": "image-demo",
+          "auth": true
+        }
+      ],
+      "cover": "data:image/png;base64,",
+      "msg": "封面已生成！"
+    }
+  },
+  {
+    "name": "六行参数与跨站取图不转发密钥",
+    "result": {
+      "path": "/v1/chat/completions",
+      "model": "nai-diffusion-4-5-full:k_euler",
+      "stream": false,
+      "content": "提示词:山湖\n画师串:水彩\n尺寸:横图\n提示词引导值:5.5\n缩放引导值:0\n负面提示词:文字",
+      "auth": true,
+      "forwarded": false,
+      "width": 180,
+      "height": 120
+    }
+  }
+]

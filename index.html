@@ -10,7 +10,7 @@
 <script src="./assets/vendor/tailwind-3.4.17.js" defer></script>
 <script src="./assets/vendor/marked.umd.js"></script>
 <script src="./assets/vendor/diff_match_patch.js"></script>
-<link rel="stylesheet" href="./assets/css/moyun.css?v=996514a59955">
+<link rel="stylesheet" href="./assets/css/moyun.css?v=032fa6b54530">
 </head>
 
 <body class="flex overflow-hidden">
@@ -158,7 +158,7 @@
       <div class="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         <transition-group name="list" tag="div" class="space-y-3">
           <div v-for="book in books" :key="book.id"
-               @click="switchBook(book.id)"
+               @click="switchBook(book.id)" role="button" tabindex="0" @keydown.enter.self.prevent="switchBook(book.id)" @keydown.space.self.prevent="switchBook(book.id)"
                class="card relative p-4 cursor-pointer transition-colors duration-200"
                :class="currentBookId===book.id ? 'card-active' : ''">
             <div class="flex items-center gap-3 pr-20">
@@ -2624,7 +2624,7 @@
           <span>{{ totalWordCount }} 字</span>
           <span>{{ visibleChapters.length }} 章</span>
         </div>
-        <div v-if="imageGenKey" class="mt-3 space-y-2">
+        <div v-if="imageReady" class="mt-3 space-y-2">
           <!-- 封面关键词编辑 -->
           <div class="max-w-md mx-auto">
             <div class="text-[9px] font-bold mb-1 text-center" style="color:var(--tx3)">封面生图关键词（可编辑）</div>
@@ -3070,11 +3070,12 @@
                  style="border:1px solid var(--bd);background:var(--bg-inset)"
                  v-html="renderMarkdown(interruptedThinkingOnly ? interruptedThinkingText : interruptedContent)"></div>
             <div class="flex gap-2 justify-end flex-wrap interrupted-draft-actions">
-              <button @click="discardInterrupted" class="btn-ghost text-xs px-4 py-2">放弃内容</button>
+              <button @click="discardInterrupted" class="btn-ghost min-h-[44px] text-xs px-4 py-2">放弃内容</button>
+              <button type="button" @click="startGeneration({count:1, fromDraft:true})" class="btn-ghost min-h-[44px] text-xs px-4 py-2" title="保留生成前快照，重新请求一次">重新生成</button>
               <button v-if="interruptedThinkingOnly" @click="copyInterruptedThinking" class="btn-ghost text-xs px-4 py-2">复制推演</button>
               <button v-if="interruptedBodyLooksLikeReasoning" @click="copyInterruptedBody" class="btn-ghost text-xs px-4 py-2">复制内容</button>
-              <button v-if="!interruptedThinkingOnly" @click="saveInterruptedAsChapter" class="text-xs px-4 py-2 rounded-lg font-semibold" :class="interruptedBodyLooksLikeReasoning ? 'btn-ghost' : ''" :style="interruptedBodyLooksLikeReasoning ? {} : {background:'var(--warn)',color:'white'}">{{ interruptedBodyLooksLikeReasoning ? '仍要存为章节' : '保存为章节' }}</button>
-              <button v-if="interruptedCanContinue && !interruptedBodyLooksLikeReasoning" @click="continueGeneration" class="btn-primary text-xs px-4 py-2">继续生成</button>
+              <button v-if="!interruptedThinkingOnly" @click="saveInterruptedAsChapter" class="min-h-[44px] text-xs px-4 py-2 rounded-lg font-semibold" :class="interruptedBodyLooksLikeReasoning ? 'btn-ghost' : ''" :style="interruptedBodyLooksLikeReasoning ? {} : {background:'var(--warn)',color:'white'}">{{ interruptedBodyLooksLikeReasoning ? '仍要存为章节' : '保存为章节' }}</button>
+              <button v-if="interruptedCanContinue && !interruptedBodyLooksLikeReasoning" @click="continueGeneration" class="btn-primary min-h-[44px] text-xs px-4 py-2">继续生成</button>
             </div>
           </div>
         </transition>
@@ -3096,7 +3097,9 @@
             <span>输入 <strong>{{ formatTokenUsage(lastWritingUsage?.prompt) }}</strong></span>
             <span>输出 <strong>{{ formatTokenUsage(lastWritingUsage?.completion) }}</strong></span>
             <span>缓存命中 <strong>{{ formatTokenUsage(lastWritingUsage?.cached) }}</strong></span>
+
           </div>
+            <details v-if="settings.showTokenUsage && lastWritingUsage?.timing" class="min-w-0 text-xs"><summary class="cursor-pointer">本轮耗时</summary>{{ writingTimingText(lastWritingUsage.timing) }}</details>
           <div class="moyun-composer-prompt-row flex gap-1 items-end w-full">
             <textarea ref="composerPromptRef" v-model="nextChapterPrompt" @input="keepComposerFocus" placeholder="接下来的思路和想法…" rows="1"
                       data-moyun-composer-prompt
@@ -4855,8 +4858,8 @@
               <input type="checkbox" v-model="okCfg.adultMode" class="accent-current"> NSFW模式
             </label>
             <label class="flex items-center gap-2 text-xs cursor-pointer" style="color:var(--tx2)">
-              <input type="checkbox" v-model="okCfg.genCover" class="accent-current" :disabled="!imageGenKey"> 封面图片
-              <span v-if="!imageGenKey" class="text-[9px]" style="color:var(--tx3)">(需配置生图密钥)</span>
+              <input type="checkbox" v-model="okCfg.genCover" class="accent-current" :disabled="!imageReady"> 封面图片
+              <span v-if="!imageReady" class="text-[9px]" style="color:var(--tx3)">(需配置生图密钥)</span>
             </label>
           </div>
         </div>
@@ -4883,8 +4886,8 @@
               <label class="flex items-center gap-2 text-xs cursor-pointer" style="color:var(--tx2)"><input type="checkbox" v-model="okCfg.genCharRel" class="accent-current"> 角色关系</label>
               <label class="flex items-center gap-2 text-xs cursor-pointer" style="color:var(--tx2)"><input type="checkbox" v-model="okCfg.genCharPrompt" class="accent-current"> 角色专属提示词</label>
               <label class="flex items-center gap-2 text-xs cursor-pointer" style="color:var(--tx2)">
-                <input type="checkbox" v-model="okCfg.genCharAvatar" class="accent-current" :disabled="!imageGenKey"> 角色立绘
-                <span v-if="!imageGenKey" class="text-[9px]" style="color:var(--tx3)">(需生图密钥)</span>
+                <input type="checkbox" v-model="okCfg.genCharAvatar" class="accent-current" :disabled="!imageReady"> 角色立绘
+                <span v-if="!imageReady" class="text-[9px]" style="color:var(--tx3)">(需生图密钥)</span>
               </label>
             </template>
           </div>
@@ -5478,7 +5481,7 @@
         <p v-if="!chapterRegenSnapshots.length" class="py-8 text-center text-xs" style="color:var(--tx3)">本书暂无章节重生成快照。</p>
       </div>
       <div v-else class="flex-1 min-h-0 overflow-y-auto p-4 space-y-2">
-        <p class="text-xs leading-relaxed" style="color:var(--tx3)">本机保存的书籍恢复点，最多显示最近30条；现有全量备份不包含这份独立历史库，换浏览器或导入备份不会带回这里的记录。章节正文旧稿请在章节标题旁用 ‹ › 查看。</p>
+        <p class="text-xs leading-relaxed" style="color:var(--tx3)">本机保存的书籍恢复点，按时间倒序显示全部记录；现有全量备份不包含这份独立历史库，换浏览器或导入备份不会带回这里的记录。章节正文旧稿请在章节标题旁用 ‹ › 查看。</p>
         <div v-for="snap in snapshots" :key="snap.id"
              class="card p-3 flex items-center justify-between">
           <div class="min-w-0 overflow-hidden">
@@ -5651,6 +5654,7 @@
             <div v-if="expandedConnectionProfileId===profile.id" class="pt-2 space-y-2" style="border-top:1px solid var(--bd)">
               <div class="text-[10px] break-all" style="color:var(--tx3)">地址：{{ profile.baseUrl || '未填写' }}</div>
               <div class="text-[10px]" style="color:var(--tx3)">默认模型：{{ profile.defaultModel || '未填写' }}</div>
+              <label class="flex items-center gap-2 text-xs min-h-[44px] cursor-pointer"><input data-connection-no-stream type="checkbox" :checked="profile.requestOptions?.stream===false" @change="setConnectionStreaming(profile.id,!$event.target.checked)">此连接始终使用非流式输出</label>
               <div class="flex flex-wrap gap-2"><button type="button" @click="setDefaultConnectionProfile(profile.id)" class="px-2 py-1 rounded text-[10px]" style="border:1px solid var(--bd);color:var(--tx2)">设为默认</button><button type="button" @click="deriveConnectionProfile(profile.id)" :disabled="!getConnectionProfileStatus(profile).ok" class="px-2 py-1 rounded text-[10px] disabled:opacity-50" style="border:1px solid var(--bd);color:var(--tx2)" :title="!getConnectionProfileStatus(profile).ok ? ('这个配置还不可用（' + getConnectionProfileStatus(profile).label + '），先补齐地址、密钥和默认模型') : '复用当前协议、地址与本机密钥，新建独立模型配置'">派生模型</button><button type="button" @click="duplicateConnectionProfile(profile.id);saveDataNow('复制 API 配置');showToast('已复制配置，密钥未复制','success')" class="px-2 py-1 rounded text-[10px]" style="border:1px solid var(--bd);color:var(--tx2)">复制</button><button type="button" @click="toggleConnectionProfile(profile.id)" class="px-2 py-1 rounded text-[10px]" style="border:1px solid var(--bd);color:var(--tx2)">{{ profile.enabled ? '停用' : '启用' }}</button><button type="button" @click="deleteConnectionProfile(profile.id)" class="px-2 py-1 rounded text-[10px]" style="border:1px solid var(--err);color:var(--err)">删除</button></div>
             </div>
           </div>
@@ -6496,9 +6500,9 @@
             <div class="flex items-center justify-between py-2 mb-2 px-3 rounded-lg" style="background:var(--bg-inset)">
               <div>
                 <span class="text-sm font-bold" style="color:var(--tx)">NAI 调用模式</span><br>
-                <span class="text-[10px]" style="color:var(--tx3)">Moyun 支持 STA1N 渠道</span>
+                <span class="text-[10px]" style="color:var(--tx3)">生图服务</span>
               </div>
-              <div class="flex gap-1">
+              <div v-if="!imageSite.profileId" class="flex gap-1">
                 <button @click="naiCallMode='canary';saveData()" class="text-[10px] px-3 py-1 rounded-md font-bold border"
                         :style="naiCallMode!=='rphub'?'background:var(--accent);color:var(--accent-fg);border-color:var(--accent)':'background:var(--bg-inset);color:var(--tx3);border-color:var(--bd)'">Canary</button>
                 <button @click="naiCallMode='rphub';saveData()" class="text-[10px] px-3 py-1 rounded-md font-bold border"
@@ -6506,11 +6510,27 @@
               </div>
             </div>
               
-              <div class="flex gap-2">
+              <label class="block text-xs">生图连接
+                <select class="input-field min-h-[44px] mt-1" v-model="imageSite.profileId" @change="selectImageSite" data-image-site>
+                  <option value="">原生渠道 · 使用生图密钥</option>
+                  <option v-for="p in imageConnections" :key="p.id" :value="p.id">{{ p.name || p.baseUrl }}</option>
+                </select>
+              </label>
+              <div v-if="imageSite.profileId" class="space-y-2 mt-2 text-xs">
+                <div class="flex gap-2 flex-wrap">
+                  <input v-model.trim="imageSite.model" @change="saveData()" list="moyun-image-models" aria-label="站点生图模型" class="input-field flex-1 min-w-0" placeholder="站点生图模型 ID">
+                  <datalist id="moyun-image-models"><option v-for="id in imageModels" :value="id" :key="id"></option></datalist>
+                  <button class="btn-ghost min-h-[44px]" type="button" @click="listImageModels">获取模型</button>
+                </div>
+                <p v-if="isSta1nImageSite">使用站点密钥。自动沿用当前画师串、引导值和负面提示词，采样器由站点模型决定。封面用横图，其他图片按所选尺寸生成。</p>
+                <p v-else>使用连接中心的密钥，调用 /images/generations。请确认站点支持此接口，每张图可能单独计费。</p>
+                <p v-if="!imageReady" style="color:var(--warn)">请检查连接密钥和生图模型。</p>
+              </div>
+              <div v-else class="flex gap-2">
                 <label class="moyun-floating-field"><input type="password" v-model="imageGenKey" @change="saveData()" class="input-field text-xs font-mono" placeholder=" " aria-label="生图密钥"><span>生图密钥</span></label>
                 <button @click="checkImageKey" class="btn-ghost text-[10px] px-3 py-1">查询余额</button>
               </div>
-              <div v-if="imageKeyInfo" class="text-[10px] mt-1" style="color:var(--ok)">{{ imageKeyInfo }}</div>
+              <div v-if="!imageSite.profileId && imageKeyInfo" class="text-[10px] mt-1" style="color:var(--ok)">{{ imageKeyInfo }}</div>
 			  <div class="flex gap-2 mt-2">
                 <button @click="clearImageCache" class="text-[10px] px-3 py-1 rounded-md" style="background:var(--err-soft);color:var(--err)">清空图片缓存</button>
                 <button @click="checkImageCacheSize" class="text-[10px] px-3 py-1 rounded-md" style="background:var(--bg-inset);color:var(--tx3);border:1px solid var(--bd)">查看缓存大小</button>
@@ -6811,7 +6831,7 @@
     <div v-if="transferState.branches.length" class="card p-3 mb-3"><div class="label">选择分支（至少一条）</div><label v-for="row in transferState.branches" :key="row.id" class="flex items-center gap-3 min-h-[44px] text-xs break-words"><input type="checkbox" v-model="row.selected"><span class="min-w-0">{{ row.name }} · {{ row.chapterCount }} 章 · 上级：{{ row.parentName }}</span></label><p class="text-xs" style="color:var(--tx3)">未选择主线时，最早创建的所选分支成为主线；未随行的上级挂到新主线下。</p></div>
     <div class="moyun-preview-toolbar mb-3"><label class="text-xs"><input type="radio" value="all" v-model="transferState.mode"> 全部{{ transferState.kind.endsWith('export')?'导出':'导入' }}</label><label class="text-xs"><input type="radio" value="selected" v-model="transferState.mode"> 选择指定区块</label></div>
     <div v-if="transferState.kind==='book'" class="moyun-preview-toolbar mb-3"><label class="text-xs">导入目标 <select v-model="transferState.target" class="select-field text-xs"><option value="new">新建一本书</option><option value="current">合入当前书</option></select></label><p class="text-xs" style="color:var(--tx3)">项目树来自所选文件。新版写作预设可按区块选择，未勾选内容保留。</p></div>
-    <div v-if="transferState.kind==='preset-import' || (transferState.kind==='book' && transferState.target==='current')" class="mb-3"><label class="text-xs">写入策略 <select v-model="transferState.strategy" class="select-field text-xs"><option value="append">额外新增（保留原有，分配新 ID）</option><option value="replace">{{ transferState.kind==='book'?'同 ID 项覆盖，其余保留':'覆盖所选预设区块' }}</option></select></label><p class="text-xs mt-2" style="color:var(--tx3)">未勾选区块不变。标量设置采用勾选文件中的值；数组按上述策略处理。同名但不同 ID 的内容不会被当作同一项。</p></div>
+    <div v-if="transferState.kind==='preset-import' || (transferState.kind==='book' && transferState.target==='current')" class="mb-3"><label class="text-xs">写入策略 <select v-model="transferState.strategy" class="select-field text-xs"><option value="append">额外新增（为新增项分配新 ID）</option><option value="replace">{{ transferState.kind==='book'?'同 ID 项覆盖，其余保留':'覆盖所选预设区块' }}</option></select></label><p class="text-xs mt-2" style="color:var(--tx3)">未勾选区块不变。合入当前书时额外新增保留已有书名、设定与大纲；覆盖会替换勾选的值。数组按上述策略处理。同名但不同 ID 的内容不会被当作同一项。</p></div>
     <div v-if="transferState.mode==='selected'" class="mb-3"><div class="moyun-preview-toolbar mb-2"><input v-model="transferQuery" class="input-field text-xs flex-1" placeholder="筛选项目树" aria-label="筛选导入区块"><button type="button" @click="selectTransferRows(true)" class="btn-ghost text-xs">全选</button><button type="button" @click="selectTransferRows(false)" class="btn-ghost text-xs">全不选</button></div><div class="moyun-transfer-tree"><label v-for="row in visibleTransferRows" :key="row.key"><input type="checkbox" v-model="row.selected"><span :style="{paddingLeft:Math.min(3,row.path.length-1)*8+'px'}"><span style="color:var(--tx3)">{{ row.group }}</span> / {{ row.path.length > 1 ? row.label.slice(row.group.length + 3) : row.label }}</span></label><button v-if="visibleTransferRows.length>=transferLimit" type="button" @click="transferLimit+=60" class="btn-ghost text-xs">显示更多项目</button></div><p class="text-xs mt-2">已选择 {{ selectedTransferCount }} / {{ transferState.rows.length }} 项</p></div>
     <p v-if="transferError" role="alert" class="text-xs mb-3" style="color:var(--err)">{{ transferError }}</p>
     <p v-if="transferState.kind==='book'" class="text-xs mb-3" style="color:var(--tx3)">建议同时选择关联的角色、资料、分支与章节。未随文件导入且当前书不存在的引用会由既有修复器清理；孤立章节归入主线。</p>
@@ -7105,7 +7125,7 @@
 <!-- PART_1_END -->
 </div><!-- #app 结束 -->
 
-<script src="./assets/js/moyun.js?v=ebe71f5704d6"></script>
+<script src="./assets/js/moyun.js?v=d9b5506e8bb8"></script>
 <!-- PART_1_END -->
 </body>
 </html>

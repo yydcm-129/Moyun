@@ -591,7 +591,7 @@ if (process.env.MOYUN_CAPTURE) {
   const SYNC_BOOK_DATA = slice('    function syncBookData() {', '\n    // 中文注释：新书只继承插件配置');
   const INIT_BOOKS = slice('    /* 初始化书架 */\n    function initBooks() {', '    /* ═══ 书架操作 ═══ */');
   const CREATE_AND_LOAD_BOOK = slice('    function createNewBook(title, theme, worldView) {', '    function returnToWritingSurface() {');
-  const SAVE_SNAPSHOT = slice('    async function saveSnapshot(reason) {', '    function loadSnapshots() {');
+  const SAVE_SNAPSHOT = slice('    async function saveSnapshot(reason) {', '    async function loadSnapshots() {');
   const RESTORE_SNAPSHOT = slice('    function restoreSnapshot(snap) {', '    function clearAll() {');
   const CLEAR_ALL = slice('    function clearAll() {', '    const activeSettingsTab');
   const EXPORT_FULL_BACKUP = slice('    async function performExportBookFullBackup() {', '    // 书名与章节名同样可能来自旧 AI 结果');
@@ -666,7 +666,7 @@ if (process.env.MOYUN_CAPTURE) {
       nsfwSystemPrompt: R(''), nsfwInjectionPrompt: R(''), discussionPrompt: R(''), oneKeySystemPrompt: R(''),
       lastRemovedDarklinePlan: R(null), lastSentPrompt: R(null), showPromptPreview: R(false), nsfwSettings: R({}),
       imageProfiles: R([]), activeProfileId: R(''),
-      SnapshotDB: { save: async snap => { savedBooks.push(snap); return { ok: true }; } },
+      canChangeBranch:()=>true, SnapshotDB: { get: async id=>savedBooks.find(item=>item.id===id), save: async snap => { savedBooks.push(snap); return { ok: true }; } },
       // v0.0.16 的轻量引用快照函数（saveSnapshot/restoreSnapshot 用）：深拷贝语义对 fixture 等价。
       snapshotForSerialize: v => JSON.parse(JSON.stringify(v ?? null)),
       totalWordCount: R(0),
@@ -947,11 +947,16 @@ if (process.env.MOYUN_CAPTURE) {
     api.loadBook('bookB');
     api.restoreSnapshot(snap);
     await flushAsync();
+    assert.equal(api.narrativePerson.value,'third','禁止把 A 书恢复点写进 B 书');
+    api.loadBook('bookA');
+    api.narrativePerson.value='third';
+    api.restoreSnapshot(snap);
+    await flushAsync();
     assert.equal(api.narrativePerson.value, 'first', '快照恢复人称');
     assert.equal(api.promptPresets.value.find(i => i.name === '我的自定义设定').enabled, false, '快照恢复列表与开关');
     assert.ok(api.promptPresets.value.find(i => i.name === 'COT 推演协议').content.includes('<thinking_protocol>'), '恢复后同步内置');
     // 旧活动键：随快照原位回落到恢复目标书记录，不激活运行
-    const restoredRecord = api.books.value.find(b => b.id === 'bookB');
+    const restoredRecord = api.books.value.find(b => b.id === 'bookA');
     assert.ok(restoredRecord.presets && restoredRecord.presets[0].content === '旧-A-原值', '快照旧键原位落回目标书记录');
     // clearAll：重建默认 16 条
     api.clearAll();
