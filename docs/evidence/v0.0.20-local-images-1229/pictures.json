@@ -1,0 +1,75 @@
+{
+  "cover": {
+    "draftOnly": true,
+    "saved": true,
+    "current": true,
+    "originalRetained": true
+  },
+  "versions": {
+    "history": true,
+    "avatar": true,
+    "offline": true
+  },
+  "inline": {
+    "separate": true,
+    "history": true,
+    "insert": true,
+    "offline": true
+  },
+  "failure": {
+    "cancelled": true,
+    "unchanged": true,
+    "closed": true,
+    "refused": true,
+    "protected": true,
+    "offline": true,
+    "saved": true
+  },
+  "refresh": {
+    "cover": true,
+    "avatar": true,
+    "inline": true,
+    "offline": true
+  },
+  "screen320": {
+    "cover": true,
+    "inline": true,
+    "avatar": true,
+    "offline": true
+  },
+  "screen390": {
+    "cover": true,
+    "inline": true,
+    "avatar": true,
+    "offline": true
+  },
+  "screen1024": {
+    "cover": true,
+    "inline": true,
+    "avatar": true,
+    "offline": true
+  },
+  "screen1280": {
+    "cover": true,
+    "inline": true,
+    "avatar": true,
+    "offline": true
+  },
+  "cleanShare": {
+    "complete": true,
+    "content": true
+  },
+  "hideRecover": {
+    "hidden": true,
+    "recovered": true,
+    "avatarHidden": true,
+    "avatarRecovered": true,
+    "offline": true
+  },
+  "restore": {
+    "restored": true,
+    "inline": true,
+    "isolated": true,
+    "offline": true
+  }
+}

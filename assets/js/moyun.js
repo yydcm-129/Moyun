@@ -71,6 +71,15 @@ const MOYUN_FIRST_RUN_GUIDE = Object.freeze({
 /* 网页更新公告：历史原文按发布日期从新到旧保留，新手说明不参与翻阅。 */
 const WEB_UPDATE_ANNOUNCEMENTS = Object.freeze([
   Object.freeze({
+    id: 'web-2026-12-29-1229-local-images', badge: '公测追加更新', title: '1229追加更新', publishedAt: '2026-12-29',
+    message: '封面、角色立绘和正文插图都能用自己的图片，无需生图密钥。',
+    sections: Object.freeze([
+      Object.freeze({key:'picture-1229',title:'本机选图，保留原图',body:'在书架编辑、书名下方或角色档案中换图，用左右箭头切换历史版本。支持 PNG、JPEG、WebP 和 GIF，每张不超过 8 MB。'}),
+      Object.freeze({key:'inline-1229',title:'给正文加图',body:'点插图下方的“本机选图”即可换图。编辑章节时还可以在光标处插入图片，插入后记得保存章节。'}),
+      Object.freeze({key:'backup-1229',title:'换设备前请先备份',body:'图片保存在当前浏览器。导出全量备份可带走图片历史，清理图片缓存会保留含本机选图的整组插图。'})
+    ]), acknowledge: '我知道了'
+  }),
+  Object.freeze({
     id: 'web-2026-12-27-1227-recovery', badge: '公测追加更新', title: '1227追加更新', publishedAt: '2026-12-27',
     message: '接口异常时，墨韵会尽量保住已经写出的正文。',
     sections: Object.freeze([
@@ -1233,7 +1242,7 @@ const DB = (() => {
           const current = books.find(book => String(book.id) === String(manifest.currentBookId)) || books[0] || {};
           common = records.get(V20 + 'common') || {};
           const library = Object.assign({}, common, {books, currentBookId:manifest.currentBookId, revision:manifest.revision, timestamp:manifest.timestamp});
-          ['novel','chapters','characters','memoryLibrary','lastWritingUsage','branchList','activeBranchId','branchData','staleMarks','summaries','outlineRevisions','chapterOutlines','chapterIndexDrafts','foreshadowMatrix','activeStyleIds','coverImage'].forEach(key => {
+          ['novel','chapters','characters','memoryLibrary','lastWritingUsage','branchList','activeBranchId','branchData','staleMarks','summaries','outlineRevisions','chapterOutlines','chapterIndexDrafts','foreshadowMatrix','activeStyleIds','coverImage','coverHistory'].forEach(key => {
             if (current[key] !== undefined) library[key] = current[key];
           });
           ok(library);
@@ -1730,7 +1739,13 @@ const ImageStore = (() => {
       const db = await openDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).clear();
+        const request = tx.objectStore(STORE).openCursor();
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          if (!cursor.value?.versions?.some(item => item.local === true)) cursor.delete();
+          cursor.continue();
+        };
         tx.oncomplete = resolve;
         tx.onerror = tx.onabort = () => reject(new Error('图片缓存清理失败'));
       });
@@ -1966,8 +1981,24 @@ const TeamBlockCard = {
   template:`<details class="card p-3 min-w-0 moyun-team-block" :data-team-block="row.id"><summary class="flex items-center justify-between gap-2 cursor-pointer min-h-[44px]"><span class="text-xs font-bold min-w-0 break-words">{{row.label}}</span><span class="text-xs shrink-0" style="color:var(--tx3)">{{statusLabel}}<span v-if="row.elapsed"> · {{row.elapsed}}</span> ▾</span></summary><div class="space-y-2 pt-2 min-w-0"><p v-if="row.error" class="text-xs break-words" style="color:var(--warn)">{{row.error}}</p><p v-if="row.partial" class="text-xs" style="color:var(--warn)">已保留中断内容；未完成部分仍可重试。</p><details v-for="field in fields" :key="field.key" class="min-w-0"><summary class="label cursor-pointer min-h-[44px] flex items-center">{{field.label}} ▾</summary><pre class="text-xs whitespace-pre-wrap break-words p-3 rounded-lg moyun-team-text" style="background:var(--bg-inset)">{{field.text || '暂无内容'}}</pre></details><p v-if="!fields.length && !row.raw" class="text-xs" style="color:var(--tx3)">{{row.status==='running'?'已建立输出区，等待模型返回…':'开始后可在这里展开查看内容。'}}</p><div v-if="row.raw && (row.status==='running' || !fields.length)"><div class="label">{{row.status==='running'?'实时输出':'已保留原文'}}</div><pre class="text-xs whitespace-pre-wrap break-words p-3 rounded-lg moyun-team-text" style="background:var(--bg-inset)">{{row.raw}}</pre></div><div class="flex flex-wrap gap-2"><button type="button" class="btn-ghost text-xs min-h-[44px]" @click="$emit('raw',row.id)">查看原文</button><button v-if="row.status!=='pending' && row.status!=='running'" type="button" class="btn-ghost text-xs min-h-[44px]" :disabled="busy" @click="$emit('retry',row.id)">{{row.status==='done'?'重新生成':'重试此区块'}}</button></div></div></details>`
 };
 // 将草稿输入留在编辑器内更新，避免每个字都重绘全书章节列表。
+const PictureControls = {
+  props:{ label:String, image:String, history:Object, draft:Boolean, busy:Boolean },
+  emits:['upload','step'],
+  computed:{
+    position(){ return (this.history?.before?.length || 0) + (this.image ? 1 : 0); },
+    total(){ return this.position + (this.history?.after?.length || 0); }
+  },
+  template:`<div class="picture-controls" :data-picture-controls="label">
+    <button v-if="!draft" type="button" :disabled="busy" @click="$emit('upload')" title="从本机选图，旧图保留在历史里">{{ image ? '更换' : '上传' }}{{ label }}</button>
+    <template v-if="total > 1 || (!image && total)">
+      <button type="button" :aria-label="'上一张'+label" :disabled="busy || position <= (image ? 1 : 0)" @click="$emit('step',-1)">‹</button>
+      <span aria-live="polite">{{ image ? position + ' / ' + total : '已隐藏' }}</span>
+      <button type="button" :aria-label="'下一张'+label" :disabled="busy || position >= total" @click="$emit('step',1)">›</button>
+    </template>
+  </div>`
+};
 const ChapterEditor = {
-  props:{ch:Object,idx:Number,renderImages:Function}, emits:['dirty'],
+  props:{ch:Object,idx:Number,renderImages:Function}, emits:['dirty','insert-picture'],
   template:`<div class="px-4 md:px-8 py-4 space-y-3">
     <div class="flex items-center gap-2" style="border-bottom:1px solid var(--bd);padding-bottom:8px">
       <span class="font-art text-sm" style="color:var(--tx3)">第{{ idx+1 }}章</span>
@@ -1978,13 +2009,14 @@ const ChapterEditor = {
       <input :id="'chapter-story-time-'+(ch.id||idx)" v-model="ch.tempStoryTime" @input="$emit('dirty')" class="input-field text-sm" placeholder="例如：【云历三年九月初七·黄昏】">
     </label>
     <p class="text-sm" style="color:var(--tx2)">插图格式：<code>[IMG: English tags, comma separated]</code>。可在正文中手动添加，保存后生成；下方可查看当前图片的提示词及历史。</p>
-    <textarea v-model="ch.tempContent" @input="$emit('dirty')" aria-label="章节正文与插图标签" rows="16" class="textarea-field text-base leading-loose" style="min-height:300px"></textarea>
+    <button type="button" class="local-picture-button" data-insert-picture @click="$emit('insert-picture',ch,$refs.body)">＋ 在光标处插入本机图片</button>
+      <textarea ref="body" v-model="ch.tempContent" @input="$emit('dirty')" aria-label="章节正文与插图标签" rows="16" class="textarea-field text-base leading-loose" style="min-height:300px"></textarea>
     <div class="inline-image-editor" v-html="renderImages(ch, idx)"></div>
   </div>`
 };
 const moyunApp = createApp({
   directives: { 'moyun-tip': MoyunTip },
-  components: { ReviewPanel, BranchPanel, MaterialList, DistillLikes, TeamBlockCard, ChapterEditor },
+  components: { ReviewPanel, BranchPanel, MaterialList, DistillLikes, TeamBlockCard, ChapterEditor, PictureControls },
   setup() {
     const releaseChannel = getMoyunReleaseChannel(location.hostname, location.pathname);
     if (releaseChannel === 'public') document.title = '墨韵 · 公众测试站';
@@ -9070,7 +9102,7 @@ function copyLastChapterContextText() {
         // 总结
         summaries: snap(summaries.value),
         // 生图
-        imageGenEnabled: imageGenEnabled.value, naiCallMode: naiCallMode.value, coverImage: coverImage.value,
+        imageGenEnabled: imageGenEnabled.value, naiCallMode: naiCallMode.value, coverImage: coverImage.value, coverHistory: snapshotForSerialize(coverHistory.value),
         imageGenKey: imageGenKey.value,
         imageSite: { ...imageSite.value },
         imagePromptTemplate: imagePromptTemplate.value,
@@ -9396,7 +9428,7 @@ function copyLastChapterContextText() {
             loadBranchScopedData(restoreBranchId);
           }
           if (backupBook.summaries) summaries.value = deepClone(backupBook.summaries);
-          if (backupBook.coverImage !== undefined) coverImage.value = backupBook.coverImage;
+          if (backupBook.coverImage !== undefined) { coverImage.value = backupBook.coverImage; coverHistory.value = backupBook.coverHistory || null; }
           selectedWorkbenchCharacterId.value = '';
           resetCharacterStateDraft();
           repairDanglingCharacterReferences();
@@ -9648,6 +9680,7 @@ function copyLastChapterContextText() {
           delete bk.localSettings.model;
         }
         bk.coverImage = coverImage.value;
+        bk.coverHistory = snap(coverHistory.value);
 		// ═══ 预设相关：每本书独立存储 ═══
         bk.promptPipeline = snap(promptPipeline.value);
         bk.presets = snap(presets.value);
@@ -10164,10 +10197,10 @@ function copyLastChapterContextText() {
       bookEditorDraft.value = {
         bookId: String(book.id),
         title: String(book.title || book.novel?.title || '').trim(),
-        coverImage: String(book.coverImage || '')
+        coverImage: String(book.coverImage || ''), coverHistory: book.coverHistory || null
       };
       bookEditorError.value = '';
-      bookEditorBaseline = JSON.stringify(bookEditorDraft.value);
+      bookEditorBaseline = { ...bookEditorDraft.value };
       showBookEditor.value = true;
       return true;
     }
@@ -10178,7 +10211,7 @@ function copyLastChapterContextText() {
     }
 
     function requestCloseBookEditor() {
-      if (bookEditorBaseline && JSON.stringify(bookEditorDraft.value) !== bookEditorBaseline) {
+      if (bookEditorBaseline && Object.keys(bookEditorBaseline).some(key => bookEditorDraft.value[key] !== bookEditorBaseline[key])) {
         confirmDiscardDraft('放弃书籍修改', '当前书名或封面尚未保存，关闭后会丢失本次修改。', closeBookEditor);
         return false;
       }
@@ -10186,38 +10219,105 @@ function copyLastChapterContextText() {
       return true;
     }
 
-    function handleBookCoverFile(event) {
-      const file = event?.target?.files?.[0];
-      if (event?.target) event.target.value = '';
-      if (!file) return false;
-      if (!String(file.type || '').startsWith('image/')) {
-        bookEditorError.value = '请选择图片文件';
-        return false;
+    // 当前图片仍用旧字段。历史只保存左右两侧，换到旧版再选图也不截断右侧。
+    const coverHistory = ref(null);
+    const pictureBusy = ref(false);
+    const coverReading = ref(false);
+    function pictureVersion(image, history, action) {
+      const before = Array.isArray(history?.before) ? history.before.slice() : [];
+      const after = Array.isArray(history?.after) ? history.after.slice() : [];
+      if (action === -1 && before.length) {
+        if (image) after.unshift(image);
+        image = before.pop();
+      } else if (action === 1 && after.length) {
+        if (image) before.push(image);
+        image = after.shift();
+      } else if (typeof action === 'string' && action !== image) {
+        if (image) before.push(image);
+        before.push(...after.splice(0));
+        image = action;
       }
-      if (Number(file.size) > 8 * 1024 * 1024) {
-        bookEditorError.value = '封面图片不能超过 8 MB';
-        return false;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result !== 'string' || !reader.result.startsWith('data:image/')) {
-          bookEditorError.value = '封面读取失败，请换一张图片重试';
-          return;
-        }
-        bookEditorDraft.value.coverImage = reader.result;
-        bookEditorError.value = '';
-      };
-      reader.onerror = () => { bookEditorError.value = '封面读取失败，请换一张图片重试'; };
-      reader.readAsDataURL(file);
-      return true;
+      return { image, history:{ before, after } };
     }
-
-    function removeBookEditorCover() {
-      bookEditorDraft.value.coverImage = '';
+    function applyPicture(char, next) {
+      if (char) {
+        char.avatarBase64 = next.image || null;
+        char.avatarHistory = next.history;
+      } else {
+        coverImage.value = next.image;
+        coverHistory.value = next.history;
+      }
+    }
+    function appendPicture(char, image) {
+      applyPicture(char, pictureVersion(char ? char.avatarBase64 : coverImage.value, char ? char.avatarHistory : coverHistory.value, image));
+    }
+    async function commitBookPicture(char, action) {
+      if (pictureBusy.value || transferBusy.value || (char && !structuredCharacters.value.includes(char))) return false;
+      const bookId = currentBookId.value;
+      const previous = char ? { image:char.avatarBase64, history:char.avatarHistory } : { image:coverImage.value, history:coverHistory.value };
+      const next = pictureVersion(previous.image, previous.history, action);
+      pictureBusy.value = true;
+      try {
+        applyPicture(char, next);
+        if (!await saveDataNow(char ? '更新角色立绘' : '更新书籍封面')) throw Error('图片未保存，请检查本机存储空间');
+        if (bookId === currentBookId.value && typeof action === 'string') showToast(action ? '图片已保存，可切换历史版本' : '已隐藏，可用上一张恢复', 'success');
+        return true;
+      } catch (error) {
+        if (bookId === currentBookId.value && (char ? char.avatarBase64 : coverImage.value) === (char ? next.image || null : next.image)) {
+          applyPicture(char, previous);
+          syncBookData();
+        }
+        showToast(error.message,'error');
+        return false;
+      } finally { pictureBusy.value = false; }
+    }
+    function readLocalPicture(file) {
+      if (file.size > 8 * 1024 * 1024) throw Error('单张图片不能超过 8 MB');
+      return validateInlineImage(file, true);
+    }
+    function pickLocalPicture(accept) {
+      const book = currentBookId.value, branch = activeBranchId.value;
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/png,image/jpeg,image/gif,image/webp';
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          const image = await readLocalPicture(file);
+          if (book !== currentBookId.value || branch !== activeBranchId.value || transferBusy.value) return;
+          await accept(image);
+        } catch (error) { showToast(error.message, 'error'); }
+      };
+      input.click();
+    }
+    function chooseBookPicture(char) {
+      pickLocalPicture(image => commitBookPicture(char, image));
+    }
+    function editDraftPicture(action) {
+      const draft = bookEditorDraft.value;
+      const next = pictureVersion(draft.coverImage, draft.coverHistory, action);
+      draft.coverImage = next.image;
+      draft.coverHistory = next.history;
       bookEditorError.value = '';
     }
+    async function handleBookCoverFile(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file || coverReading.value) return;
+      const draft = bookEditorDraft.value;
+      coverReading.value = true;
+      try {
+        const image = await readLocalPicture(file);
+        if (showBookEditor.value && draft === bookEditorDraft.value) editDraftPicture(image);
+      } catch (error) {
+        if (draft === bookEditorDraft.value) bookEditorError.value = error.message;
+      } finally { coverReading.value = false; }
+    }
+    function removeBookEditorCover() { editDraftPicture(''); }
 
     async function saveBookEditor() {
+      if (coverReading.value || pictureBusy.value) return false;
       const id = String(bookEditorDraft.value.bookId || '');
       const title = String(bookEditorDraft.value.title || '').trim();
       const bookIndex = books.value.findIndex(item => String(item?.id || '') === id);
@@ -10230,14 +10330,20 @@ function copyLastChapterContextText() {
       // 引用快照与 deepClone 在值层面等价，不再为整本书（含全部章节）复制第二份。
       const originalBook = snapshotForSerialize(book);
       const originalCurrentTitle = novel.value.title;
-      const originalCurrentCover = coverImage.value;
+      const originalCurrentCover = coverImage.value, originalHistory = coverHistory.value;
+      if ((book.coverImage || '') !== bookEditorBaseline.coverImage) {
+        bookEditorError.value = '封面已变更，请重新打开书籍编辑';
+        return false;
+      }
       if (id === String(currentBookId.value || '')) {
         novel.value.title = title;
+        coverHistory.value = bookEditorDraft.value.coverHistory;
         coverImage.value = String(bookEditorDraft.value.coverImage || '');
         syncBookData();
       } else {
         book.title = title;
         book.novel = Object.assign({}, book.novel || {}, { title });
+        book.coverHistory = bookEditorDraft.value.coverHistory;
         book.coverImage = String(bookEditorDraft.value.coverImage || '');
         book.lastModified = Date.now();
       }
@@ -10247,6 +10353,7 @@ function copyLastChapterContextText() {
         if (id === String(currentBookId.value || '')) {
           novel.value.title = originalCurrentTitle;
           coverImage.value = originalCurrentCover;
+          coverHistory.value = originalHistory;
         }
         bookEditorError.value = '保存失败，请导出备份后重试';
         return false;
@@ -10353,6 +10460,7 @@ function copyLastChapterContextText() {
       staleMarks.value = normalizeStaleMarks(branchData.value[activeBranchId.value]?.staleMarks || book.staleMarks);
       // 主 API 模型保持全局设置，不从书籍 localSettings 恢复，避免切换书籍时跳回旧模型。
       coverImage.value = book.coverImage || '';
+      coverHistory.value = book.coverHistory || null;
 
       // ═══ 预设相关：每本书独立加载 ═══
       promptPipeline.value = book.writerPresetCustom && Array.isArray(book.promptPipeline) ? deepClone(book.promptPipeline) : normalizePromptPipeline(book.promptPipeline ? deepClone(book.promptPipeline) : deepClone(_defaultPipeline));
@@ -10530,18 +10638,10 @@ function copyLastChapterContextText() {
     function confirmRemoveCharacterAvatar(char) {
       if (!char || !char.avatarBase64) return;
       openConfirm({
-        title: '删除角色立绘',
-        message: '删除「' + (char.name || '未命名角色') + '」的立绘？',
-        impactLines: [
-          '删除后不保留副本，需要重新生成或重新上传',
-          '角色的其他资料、关系和示例对话都不受影响'
-        ],
-        confirmText: '删除立绘'
-      }, () => {
-        char.avatarBase64 = null;
-        saveData();
-        showToast('已删除立绘', 'success');
-      });
+        title: '隐藏角色立绘',
+        message: '隐藏「' + (char.name || '未命名角色') + '」的立绘？可用上一张恢复。',
+        confirmText: '隐藏立绘'
+      }, () => commitBookPicture(char, ''));
     }
 
     // 中文注释：对话风格是全局模板。编辑框旁要能显示影响范围，否则改一个角色会静默改掉所有同风格角色。
@@ -13498,8 +13598,8 @@ existing.attitude = String(item.relationshipAttitude || '').trim().slice(0, 30);
     let pendingTransferData=null;
     const PRESET_FIELDS=['promptPipeline','presets','promptPresets','narrativePerson','writingStyles','currentWritingStyleId','activeStyleIds','atmosphereEnabled','atmospherePrompt','dialogueTypes','personalityTagPresets','nsfwSettings','nsfwSystemPrompt','nsfwInjectionPrompt','discussionPrompt','oneKeySystemPrompt','promptComposerConfig'];
     // 导出和导入共用书级字段清单，避免备份写出了文风却在恢复时丢弃；不包含全局连接或密钥。
-    const BOOK_FIELDS=['memoryLibrary','lastWritingUsage','novel','storyBible','chapters','characters','branchList','activeBranchId','branchData','staleMarks','chapterOutlines','chapterIndexDrafts','foreshadowMatrix','outlineRevisions','summaries','coverImage','modPacks','modPrivateData','installedThemePacks','activeThemePackId','writerPresetCustom','imageProfiles','activeProfileId','interruptedDraft','interruptedDrafts','_avatars','_imageCache',...PRESET_FIELDS];
-    const TRANSFER_LABELS={memoryLibrary:'记忆库',lastWritingUsage:'上轮Token用量',promptPresets:'新版写作预设',_avatars:'角色立绘附件',_imageCache:'正文图片缓存',novel:'书籍设定',title:'书名',theme:'主题',synopsis:'简介',worldView:'世界观',negativePrompt:'负面提示词',outline:'故事大纲',volumes:'卷纲',storyBible:'创作设定',project:'项目承诺',world:'世界总览',entries:'资料条目',events:'事件时间线',chapters:'正文章节',characters:'角色',branchList:'故事分支',activeBranchId:'当前分支',branchData:'分支规划数据',staleMarks:'待核对标记',chapterOutlines:'细纲',chapterIndexDrafts:'章节索引',foreshadowMatrix:'暗线计划',summaries:'总结',coverImage:'封面',modPacks:'MOD',modPrivateData:'MOD 私有数据',imageProfiles:'生图配置',activeProfileId:'当前生图配置',interruptedDraft:'中断草稿',interruptedDrafts:'其他分支中断草稿',promptPipeline:'流水线',presets:'预设指令',writingStyles:'文风设置',currentWritingStyleId:'当前文风选择',activeStyleIds:'叠加文风',atmosphereEnabled:'氛围开关',atmospherePrompt:'氛围提示词',narrativePerson:'叙事视角',dialogueTypes:'对话风格',personalityTagPresets:'性格标签',nsfwSettings:'增强选项',nsfwSystemPrompt:'增强系统提示词',nsfwInjectionPrompt:'增强对话',discussionPrompt:'讨论提示词',oneKeySystemPrompt:'一键成书提示词',promptComposerConfig:'自定义发送楼层'};
+    const BOOK_FIELDS=['memoryLibrary','lastWritingUsage','novel','storyBible','chapters','characters','branchList','activeBranchId','branchData','staleMarks','chapterOutlines','chapterIndexDrafts','foreshadowMatrix','outlineRevisions','summaries','coverImage','coverHistory','modPacks','modPrivateData','installedThemePacks','activeThemePackId','writerPresetCustom','imageProfiles','activeProfileId','interruptedDraft','interruptedDrafts','_avatars','_imageCache',...PRESET_FIELDS];
+    const TRANSFER_LABELS={memoryLibrary:'记忆库',lastWritingUsage:'上轮Token用量',promptPresets:'新版写作预设',_avatars:'角色立绘附件',_imageCache:'正文图片缓存',novel:'书籍设定',title:'书名',theme:'主题',synopsis:'简介',worldView:'世界观',negativePrompt:'负面提示词',outline:'故事大纲',volumes:'卷纲',storyBible:'创作设定',project:'项目承诺',world:'世界总览',entries:'资料条目',events:'事件时间线',chapters:'正文章节',characters:'角色',branchList:'故事分支',activeBranchId:'当前分支',branchData:'分支规划数据',staleMarks:'待核对标记',chapterOutlines:'细纲',chapterIndexDrafts:'章节索引',foreshadowMatrix:'暗线计划',summaries:'总结',coverImage:'封面',coverHistory:'历史封面',modPacks:'MOD',modPrivateData:'MOD 私有数据',imageProfiles:'生图配置',activeProfileId:'当前生图配置',interruptedDraft:'中断草稿',interruptedDrafts:'其他分支中断草稿',promptPipeline:'流水线',presets:'预设指令',writingStyles:'文风设置',currentWritingStyleId:'当前文风选择',activeStyleIds:'叠加文风',atmosphereEnabled:'氛围开关',atmospherePrompt:'氛围提示词',narrativePerson:'叙事视角',dialogueTypes:'对话风格',personalityTagPresets:'性格标签',nsfwSettings:'增强选项',nsfwSystemPrompt:'增强系统提示词',nsfwInjectionPrompt:'增强对话',discussionPrompt:'讨论提示词',oneKeySystemPrompt:'一键成书提示词',promptComposerConfig:'自定义发送楼层'};
     Object.assign(TRANSFER_LABELS,{favoriteClips:'喜欢素材快照',styleSources:'文风来源与范文副本',reviewStates:'待审修改与撤销',settings:'设定修改',reverse:'细纲反推卷纲',immersiveHandwritingDrafts:'沉浸手写草稿',immersiveExpansionReviews:'沉浸扩写待审'});
     function validateTransferJson(value,depth=0) {
       if(depth>40)throw Error('JSON 嵌套过深');
@@ -33445,7 +33545,7 @@ function getModHubPermissionLabels(mod) {
       const valid = item => item && typeof item.base64 === 'string' && /^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(item.base64);
       const versions = (Array.isArray(value?.versions) ? value.versions : valid(value) ? [value] : []).filter(valid).map((item, index) => ({
         id:String(item.id || ('legacy_' + index)), base64:item.base64, tag:String(item.tag || ''),
-        createdAt:Number(item.createdAt || item.timestamp) || 0, profileName:String(item.profileName || '')
+        createdAt:Number(item.createdAt || item.timestamp) || 0, profileName:String(item.profileName || ''), local:item.local === true
       }));
       const selected = Number.isInteger(value?.current) ? value.current : versions.length - 1;
       return { versions, current:Math.max(0, Math.min(selected, Math.max(0, versions.length - 1))) };
@@ -33477,7 +33577,7 @@ function getModHubPermissionLabels(mod) {
           prompt.disabled = busy;
         }
         wrap.dataset.empty = String(!selected);
-        wrap.querySelectorAll('[data-img-action="retry-regen"], [data-img-action="edit"], [data-img-action="use-prompt"]').forEach(btn => { btn.disabled = busy; });
+        wrap.querySelectorAll('[data-img-action="upload"], [data-img-action="retry-regen"], [data-img-action="edit"], [data-img-action="use-prompt"]').forEach(btn => { btn.disabled = busy; });
         wrap.querySelectorAll('[data-img-action="previous"]').forEach(btn => { btn.disabled = busy || !record || record.current <= 0; });
         wrap.querySelectorAll('[data-img-action="next"]').forEach(btn => { btn.disabled = busy || !record || record.current >= record.versions.length - 1; });
         wrap.querySelectorAll('.img-version-controls,.inline-prompt-history').forEach(history => { history.hidden = !record || record.versions.length < 2; });
@@ -33486,7 +33586,7 @@ function getModHubPermissionLabels(mod) {
         if (save) save.disabled = !selected;
         const tip = wrap.querySelector('[data-inline-status]');
         if (tip) {
-          tip.textContent = state ? state.text : (selected ? '' : '开启自动插图并配置密钥后生成');
+          tip.textContent = state ? state.text : (selected ? '' : '可直接选择本机图片');
           tip.hidden = !tip.textContent;
         }
         const progress = wrap.querySelector('progress');
@@ -33515,11 +33615,11 @@ function getModHubPermissionLabels(mod) {
       const arrow = direction => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="' + (direction === 'previous' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7') + '"/></svg>';
       const history = (className, label) => '<div class="' + className + '" aria-label="' + label + '" hidden><button type="button" data-img-action="previous" aria-label="上一版' + label + '">' + arrow('previous') + '</button><span data-inline-version-count></span><button type="button" data-img-action="next" aria-label="下一版' + label + '">' + arrow('next') + '</button></div>';
       const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
-      return '<div class="img-wrap inline-image" data-chapter-id="' + esc(ch.id || idx) + '" data-occurrence="' + occurrence + '" data-inline-image-key="' + esc(cacheKey) + '" data-cache-key="' + esc(cacheKey) + '" data-tag="' + esc(tag) + '" data-legacy-key="' + esc(legacy) + '" data-direct-legacy-key="' + esc(directLegacy) + '" data-auto-generate="' + (options.editor ? 'false' : 'true') + '">'
+      return '<div class="img-wrap inline-image" data-chapter-id="' + esc(ch.id || idx) + '" data-occurrence="' + occurrence + '" data-inline-image-key="' + esc(cacheKey) + '" data-cache-key="' + esc(cacheKey) + '" data-tag="' + esc(tag) + '" data-legacy-key="' + esc(legacy) + '" data-direct-legacy-key="' + esc(directLegacy) + '" data-auto-generate="' + (options.editor || tag.startsWith('local-id_') ? 'false' : 'true') + '">'
         + '<div class="inline-image-frame"><img data-cache-key="' + esc(cacheKey) + '" alt="章节插图，点击放大" tabindex="0" role="button" hidden loading="lazy" data-img-action="preview">'
         + history('img-version-controls', '图片')
         + '<div class="inline-image-tools"><button type="button" data-img-action="save" aria-label="保存图片" title="保存图片" disabled>' + icon('<path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5"/>') + '</button><button type="button" data-img-action="retry-regen" aria-label="重新生成图片" title="重新生成图片">' + icon('<path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/>') + '</button></div></div>'
-        + '<div class="inline-image-feedback"><span data-inline-status role="status" aria-live="polite">正在读取图片…</span><progress max="100" aria-label="图片生成进度" hidden></progress></div>'
+        + '<div class="inline-image-feedback"><button type="button" data-img-action="upload" class="local-picture-button" title="PNG、JPEG、WebP 或 GIF，每张不超过 8 MB">本机选图</button><span data-inline-status role="status" aria-live="polite">正在读取图片…</span><progress max="100" aria-label="图片生成进度" hidden></progress></div>'
         + (options.editor ? '<div class="inline-image-prompt"><label>当前图片提示词<textarea data-inline-prompt maxlength="4000" rows="3">' + esc(tag) + '</textarea></label><div class="inline-prompt-footer"><button type="button" data-img-action="use-prompt">按此提示词生图</button>' + history('inline-prompt-history', '提示词') + '</div></div>' : '') + '</div>';
     }
     function renderChapterContent(ch, idx, options = {}) {
@@ -33636,13 +33736,13 @@ function getModHubPermissionLabels(mod) {
       if (!job || !['queued','running','done','failed'].includes(job.status) || !job.id) throw new Error('图片任务状态无效');
       return job;
     }
-    async function validateInlineImage(blob) {
-      if (!/^image\/(png|jpeg|webp|gif)$/i.test(blob.type) || blob.size < 128) throw new Error('返回内容不是有效图片');
+    async function validateInlineImage(blob, local = false) {
+      if (!/^image\/(png|jpeg|webp|gif)$/i.test(blob.type) || blob.size < (local ? 1 : 128)) throw new Error(local ? '请选择 PNG、JPEG、WebP 或 GIF 图片' : '返回内容不是有效图片');
       await new Promise((resolve, reject) => {
         const url = URL.createObjectURL(blob), img = new Image();
         const timer = setTimeout(() => finish(new Error('图片解码超时')), 15000);
         const finish = error => { clearTimeout(timer); URL.revokeObjectURL(url); img.onload = img.onerror = null; error ? reject(error) : resolve(); };
-        img.onload = () => finish(img.naturalWidth >= 64 && img.naturalHeight >= 64 ? null : new Error('返回图片尺寸过小'));
+        img.onload = () => finish(img.naturalWidth >= (local ? 1 : 64) && img.naturalHeight >= (local ? 1 : 64) ? null : new Error('返回图片尺寸过小'));
         img.onerror = () => finish(new Error('返回图片无法解码'));
         img.src = url;
       });
@@ -33770,17 +33870,61 @@ function getModHubPermissionLabels(mod) {
       });
       return task.promise;
     }
-    async function switchInlineImageVersion(cacheKey, delta) {
-      if (inlineImageTasks.has(cacheKey)) return;
-      const sourceBookId = currentBookId.value, sourceBranchId = activeBranchId.value;
-      try {
-        const record = await readInlineImageRecord(cacheKey, getInlineImageElements(cacheKey)[0]);
-        record.current = Math.max(0, Math.min(record.versions.length - 1, record.current + delta));
-        updateInlineImageDom(cacheKey);
+    // 手动换图与版本切换都先落库，再更改当前图。旧版本在拒写时仍然可用。
+    async function saveInlineSelection(cacheKey, action, wrap) {
+      if (inlineImageTasks.has(cacheKey) || transferBusy.value) return false;
+      const task = { controller:new AbortController() };
+      inlineImageTasks.set(cacheKey, task);
+      updateInlineImageDom(cacheKey);
+      task.promise = (async () => {
+        const record = normalizeInlineImageRecord(await readInlineImageRecord(cacheKey, wrap));
+        if (task.controller.signal.aborted || (wrap && !wrap.isConnected)) return false;
+        if (typeof action === 'number') {
+          if (!record.versions.length) return false;
+          record.current = Math.max(0, Math.min(record.versions.length - 1, record.current + action));
+        } else {
+          record.versions.push({id:uid(), base64:action, local:true, tag:record.versions[record.current]?.tag || wrap?.dataset.tag || '', createdAt:Date.now()});
+          record.current = record.versions.length - 1;
+        }
         await writeInlineImageRecord(cacheKey, record);
-      } catch (error) {
-        if (sourceBookId === currentBookId.value && sourceBranchId === activeBranchId.value) reportInlineImageError(cacheKey, error);
-      }
+        inlineImageRecords.set(cacheKey, record);
+        inlineImagePromptDrafts.delete(cacheKey);
+        inlineImageStates.delete(cacheKey);
+        return !task.controller.signal.aborted;
+      })().catch(error => {
+        if (!task.controller.signal.aborted) reportInlineImageError(cacheKey, error);
+        return false;
+      }).finally(() => {
+        if (inlineImageTasks.get(cacheKey) === task) inlineImageTasks.delete(cacheKey);
+        updateInlineImageDom(cacheKey);
+      });
+      return task.promise;
+    }
+    function switchInlineImageVersion(cacheKey, delta) {
+      return saveInlineSelection(cacheKey, delta, getInlineImageElements(cacheKey)[0]);
+    }
+    function insertLocalPicture(ch, field) {
+      const text = ch.tempContent || '', at = field.selectionStart ?? text.length;
+      const current = () => field.isConnected && ch.isEditing && visibleChapters.value.includes(ch) && (ch.tempContent || '') === text;
+      pickLocalPicture(async image => {
+        if (!current()) return;
+        const left = text.slice(0,at);
+        if (/\[IMG:[^\]]*$/i.test(left)) throw Error('请把光标移到插图标签外再插入图片');
+        const tag = 'local-' + uid();
+        const key = inlineImageKey(ch.id, tag);
+        if (!await saveInlineSelection(key, image)) return;
+        if (!current()) {
+          inlineImageRecords.delete(key);
+          await ImageStore.delete(key);
+          return;
+        }
+        const marker = '\n[IMG: ' + tag + ']\n';
+        ch.tempContent = text.slice(0,at) + marker + text.slice(at);
+        saveData();
+        await nextTick();
+        field.setSelectionRange(at + marker.length, at + marker.length);
+        showToast('图片已插入草稿，请保存章节', 'success');
+      });
     }
     function editInlineImagePrompt(cacheKey, oldTag) {
       const sourceBookId = currentBookId.value;
@@ -33809,6 +33953,7 @@ function getModHubPermissionLabels(mod) {
         const key = wrap.dataset.cacheKey, record = inlineImageRecords.get(key), current = record?.versions[record.current];
         const tag = current?.tag || wrap.dataset.tag;
         switch (button.dataset.imgAction) {
+          case 'upload': pickLocalPicture(image => saveInlineSelection(key, image, wrap)); break;
           case 'previous': switchInlineImageVersion(key, -1); break;
           case 'next': switchInlineImageVersion(key, 1); break;
           case 'preview': if (current) window._imgPreview?.(current.base64); break;
@@ -39660,13 +39805,13 @@ function getWritingModelLabel() {
                 if (!ch._avatarBase64) return;
                 const sc = structuredCharacters.value.find(c => c.name === ch.name);
                 if (sc) {
-                  sc.avatarBase64 = ch._avatarBase64;
+                  appendPicture(sc, ch._avatarBase64);
                   sc.avatarPrompt = ch._avatarPrompt || '';
                 }
               });
             } else if (step.id === 'cover' && R.coverBase64) {
               // ★ 封面也即时同步
-              coverImage.value = R.coverBase64;
+              appendPicture(null, R.coverBase64);
             }
             saveData();
           } catch(saveErr) { console.warn('[一键开书] 中间保存:', saveErr); }
@@ -39696,7 +39841,7 @@ function getWritingModelLabel() {
       if (c.adultMode) novel.value.isAdultMode = true;
       const _bookObj = books.value.find(b => b.id === currentBookId.value);
       if (_bookObj) { _bookObj.strictTheme = !!c.strictTheme; _bookObj.title = novel.value.title; }
-      if (R.coverBase64) coverImage.value = R.coverBase64;
+      if (R.coverBase64) appendPicture(null, R.coverBase64);
       if (R.detailedOutlines.length > 0) chapterOutlines.value = R.detailedOutlines;
       if (R.chapterIndexDrafts.length > 0) chapterIndexDrafts.value = normalizeChapterIndexDrafts(R.chapterIndexDrafts);
       if (R.foreshadowMatrix.length > 0) foreshadowMatrix.value = normalizeForeshadowMatrix(R.foreshadowMatrix);
@@ -40095,7 +40240,7 @@ function getWritingModelLabel() {
           chapterIndexDrafts: snapClone(chapterIndexDrafts.value),
           foreshadowMatrix: snapClone(foreshadowMatrix.value),
           summaries: snapClone(summaries.value),
-          coverImage: coverImage.value,
+          coverImage: coverImage.value, coverHistory: snapshotForSerialize(coverHistory.value),
           promptPipeline: snapClone(promptPipeline.value),
           presets: snapClone(presets.value),
           // 中文注释：v0.0.17 新预设列表与每书人称随快照迁移；恢复后由 loadBook 链路重新同步内置。
@@ -40215,7 +40360,7 @@ function getWritingModelLabel() {
             loadBranchScopedData(activeBranchId.value);
             staleMarks.value = normalizeStaleMarks(data.staleMarks || branchData.value[activeBranchId.value]?.staleMarks);
             if (data.summaries) summaries.value = data.summaries;
-            if (data.coverImage !== undefined) coverImage.value = data.coverImage;
+            if (data.coverImage !== undefined) { coverImage.value = data.coverImage; coverHistory.value = data.coverHistory || null; }
             if (data.promptPipeline) promptPipeline.value = data.writerPresetCustom ? deepClone(data.promptPipeline) : normalizePromptPipeline(data.promptPipeline);
             promptComposerConfig.value=normalizePromptComposer(data.promptComposerConfig);
             if (Array.isArray(data.activeStyleIds))activeStyleIds.value=data.activeStyleIds;
@@ -40684,14 +40829,14 @@ function getWritingModelLabel() {
     const imageCacheSizeText = ref('');
 
     function clearImageCache() {
-      openConfirm({ title:'清空图片缓存', message:'确定清空所有缓存的图片？\n不会影响已经导出的数据。', confirmText:'清空' }, async () => {
+      openConfirm({ title:'清空图片缓存', message:'清理所有书籍的图片缓存？含本机选图的插图会保留全部版本。\n不会影响已经导出的数据。', confirmText:'清空' }, async () => {
         cancelInlineImageTasks();
         try {
           await Promise.allSettled([...inlineImageWrites.values(), ...inlineImageLoads.values()]);
           await ImageStore.clearAll();
           inlineImageRecords.clear();
           imageCacheSizeText.value = '';
-          showToast('图片缓存已清空', 'success');
+          showToast('已清理缓存，含本机选图的历史已保留', 'success');
         } catch (error) { showToast(error.message || '图片缓存清理失败', 'error'); }
       });
     }
@@ -40865,7 +41010,7 @@ function getWritingModelLabel() {
           staleMarks: exClone(branchData.value.main?.staleMarks || []),
           summaries: exClone(summaries.value),
           // 全量备份保留完整书级写作资产；干净分享稿仍沿用独立清洗流程。
-          coverImage: coverImage.value,
+          coverImage: coverImage.value, coverHistory: snapshotForSerialize(coverHistory.value),
           modPacks: exClone(modPacks.value),
           modPrivateData: buildSanitizedModPrivateDataForExport(),
           imageProfiles: exClone(imageProfiles.value),
@@ -42484,7 +42629,7 @@ function getWritingModelLabel() {
         const prof = getActiveProfile();
         const coverBase64 = await requestBookImage(coverPromptTags.value,prof,'横图',run.controller.signal);
         if (!isBookScopedAiRunCurrent(run)) return;
-        coverImage.value = coverBase64;
+        appendPicture(null, coverBase64);
         await saveWithFeedback('保存封面','封面已生成！');
       } catch (e) {
         if (e?.name === 'AbortError' || !isBookScopedAiRunCurrent(run)) return;
@@ -42518,7 +42663,7 @@ function getWritingModelLabel() {
 
         if (!coverBase64) throw new Error('封面生图失败');
         if (!isBookScopedAiRunCurrent(run)) return;
-        coverImage.value = coverBase64;
+        appendPicture(null, coverBase64);
 
         await saveWithFeedback('保存封面','封面已生成！');
       } catch (e) {
@@ -42579,7 +42724,7 @@ function getWritingModelLabel() {
         const prof = getActiveProfile();
         const base64 = await requestBookImage(tags,prof,imageSize.value||'竖图',run.controller.signal);
         if (!isBookScopedAiRunCurrent(run) || !structuredCharacters.value.some(item => item === char || item?.id === char.id)) return;
-        char.avatarBase64 = base64;
+        appendPicture(char, base64);
         await ImageStore.set('avatar_' + char.id, { base64, tag: tags, timestamp: Date.now() });
         await saveWithFeedback('保存立绘','立绘生成完成！');
       } catch (e) {
@@ -42625,7 +42770,7 @@ function getWritingModelLabel() {
         if (!base64) throw new Error('生图失败：无法获取图片');
         if (!isBookScopedAiRunCurrent(run) || !structuredCharacters.value.some(item => item === char || item?.id === char.id)) return;
 
-        char.avatarBase64 = base64;
+        appendPicture(char, base64);
         // 也存到图片缓存
         await ImageStore.set('avatar_' + char.id, { base64: base64, tag: tags, timestamp: Date.now() });
         await saveWithFeedback('保存立绘','立绘生成完成！');
@@ -43233,6 +43378,7 @@ function getWritingModelLabel() {
       isFirstRunGuide, canViewEarlierAnnouncement, canViewNewerAnnouncement, viewEarlierAnnouncement, viewNewerAnnouncement, startWebAnnouncementSwipe, finishWebAnnouncementSwipe,
       showConfirm, confirmCfg, openConfirm, execConfirm, execConfirmChoice, cancelConfirm, getConfirmModalClass, getConfirmModalStyle, getConfirmCancelButtonStyle, getConfirmPrimaryButtonStyle, getConfirmChoiceButtonStyle,
       showImportExport, showNewBook, showBookEditor, showSnapshots, showSettings_modal,
+      coverHistory, pictureBusy, coverReading, insertLocalPicture, chooseBookPicture, commitBookPicture, editDraftPicture,
       newBookForm, bookEditorDraft, bookEditorError, isOneKeyCreating, oneKeyPhase, newBookMode, newBookAdvancedOpen, oneKeyAutoRetry, toggleOneKeyAutoRetry, okSec, okCfg, okSteps, okStream, okEstimate, okFailedSteps, okLastSummary, startOneKeyGeneration, interruptOneKey, retryOneKeyModule, retryAllOneKeyModules, returnToOneKeyConfig,
       teamPhase, teamBrief, teamReplanInput, teamPlan, teamPlanRaw, teamPlanNeedsManual, teamSkipPlanConfirm, teamPlanOptions, teamPlanRequestEstimate, teamBlocks, teamDraft, teamReview, teamRawView, teamRawSource, teamRawText, openTeamBookMode, backToManualBook, splitTeamPlan, setTeamPlanConfirmPreference, acceptTeamPlan, retryTeamPlanner, startTeamGeneration, retryIncompleteTeamBlocks, retryTeamBlock, viewTeamRaw, stopTeamBook, commitTeamDraft, commitPartialTeamDraft, buildTeamSettingTable,
       availableModels, modelSearch, manualMainModel, isLoadingModels, moduleModelConfig, getModelForModule,

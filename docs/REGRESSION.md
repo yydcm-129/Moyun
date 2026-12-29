@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 流式、普通 JSON、协议适配 | `npm run test:ai` | 分包、UTF-8、心跳、额外字段、截断、拒绝、空回和坏帧。校验正文和实际发送次数 |
 | 中断稿、连接、错误日志、生图 | `npm run test:recovery` | 同一包先写 4800 字再损坏，检查 1 次请求、0 个新章节、刷新不丢字、分支隔离、单连接非流式、应用提示关联、图片真实解码 |
+| 本机换图与图片历史 | `node scripts/v19-outline-review-browser.cjs --local-images` | 旧图换新再切回、重复标签、无密钥零请求、损坏及超限、拒写、刷新、切书、清缓存、全量恢复、四尺寸命中 |
 | 书库、版本和快照 | `node --test scripts/v20-close-save.test.cjs` 与 `node scripts/v20-storage-browser.cjs --samples 5` | 第 1 章刚编辑就关页，重复 5 次。读数据库原文，验证闲置零写、拒写回滚、快照按需读取和导出 |
 | 模板和移动端 | `npm run audit` 与 `npm run gate:browser` | DOM 层级、卡片宽度、末段滚动、明暗两主题、44px 命中、工具栏收缩、触屏平板和恢复桌面 |
 | 公告、文档、发布脚本 | `node --test scripts/v19-announcement.test.cjs scripts/v20-workspace.test.cjs` | 旧公告逐对象相等，当前公告内容与已读刷新，站点和反馈链接、命令可用，核心回归已登记 |

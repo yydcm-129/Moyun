@@ -684,7 +684,7 @@ if (process.env.MOYUN_CAPTURE) {
       outlineReview:R({revisions:[]}),settingsRevisionState:R({status:'idle',rows:[],undo:null,error:''}),reverseOutlineState:R({status:'idle'}),
       settingsRevisionPrompt:R(''),settingsRevisionSelectedIds:R([]),settingsRevisionSelectionReady:R(false),settingsRevisionScopeOpen:R(false),settingsRevisionBusy:R(false),
       outlineInput:R(''),doInput:R(''),aiInputDrafts:new Map(),
-      outlineRevisions: R([]), selectedRevId: R(''), activeStyleIds: R([]), coverImage: R(''),
+      outlineRevisions: R([]), selectedRevId: R(''), activeStyleIds: R([]), coverHistory: R(null), coverImage: R(''),
       promptPipeline: R([]), presets: R([]), writingStyles: R([]), currentWritingStyleId: R(''),
       modPacks: R([]), installedThemePacks: R([]), activeThemePackId: R(''), modPrivateData: R({}),
       atmosphereEnabled: R(false), atmospherePrompt: R(''), dialogueTypes: R([]), personalityTagPresets: R([]),

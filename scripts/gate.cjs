@@ -54,6 +54,7 @@ const browserSteps = [
   { id: 'v20-character-batch', title: '角色分类、批量预览和手机点击命中（浏览器）', args: ['scripts/v19-outline-review-browser.cjs', '--character-batch'], browser: true },
   { id: 'v20-memory-classic', title: '基础逐章记忆、补录停批和最终写作请求（浏览器本地 mock）', args: ['scripts/v19-outline-review-browser.cjs', '--memory-classic'], browser: true },
   { id: 'v20-planning-wait', title: '细纲修改范围、白鸟接管与超时等待（浏览器本地 mock）', args: ['scripts/v19-outline-review-browser.cjs', '--planning-wait'], browser: true },
+  { id: 'v20-local-images', title: '本机换图、拒写与备份恢复（浏览器）', args: ['scripts/v19-outline-review-browser.cjs', '--local-images'], browser: true },
   { id: 'v20-recovery', title: '同包坏帧、草稿与站点生图（浏览器本地 mock）', args: ['scripts/v19-outline-review-browser.cjs', '--recovery'], browser: true },
   { id: 'v20-writing-wait', title: '无限等待、正文手动终止与旧预设保存（浏览器本地 mock）', args: ['scripts/v19-outline-review-browser.cjs', '--writing-wait'], browser: true },
   { id: 'v20-writing-performance', title: '百万字合成书正文请求与增量显示计时（浏览器本地 mock）', args: ['scripts/v19-outline-review-browser.cjs', '--writing-performance'], browser: true },

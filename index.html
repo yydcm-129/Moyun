@@ -10,7 +10,7 @@
 <script src="./assets/vendor/tailwind-3.4.17.js" defer></script>
 <script src="./assets/vendor/marked.umd.js"></script>
 <script src="./assets/vendor/diff_match_patch.js"></script>
-<link rel="stylesheet" href="./assets/css/moyun.css?v=032fa6b54530">
+<link rel="stylesheet" href="./assets/css/moyun.css?v=e3963ffb6434">
 </head>
 
 <body class="flex overflow-hidden">
@@ -728,9 +728,10 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" class="shrink-0" style="color:var(--tx4);transition:transform .2s;min-width:14px" :style="char._sec_avatar?'transform:rotate(180deg)':''"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
               </div>
               <div v-if="char._sec_avatar" class="mt-2 space-y-2">
+                  <picture-controls label="立绘" :image="char.avatarBase64" :history="char.avatarHistory" :busy="pictureBusy" @upload="chooseBookPicture(char)" @step="commitBookPicture(char,$event)"></picture-controls>
                 <div v-if="char.avatarBase64" class="mb-2 text-center">
                   <!-- 中文注释：原来一点即删且不可恢复；立绘是生成消耗换来的，误触代价不对等。 -->
-                  <button @click="confirmRemoveCharacterAvatar(char)" class="text-[9px] px-2 py-0.5 rounded" style="color:var(--err)" title="删除这张立绘（会二次确认）">删除立绘</button>
+                  <button @click="confirmRemoveCharacterAvatar(char)" class="text-[9px] px-2 py-0.5 rounded" style="color:var(--err)" title="可随时从历史恢复">隐藏立绘</button>
                 </div><div>
                   <div class="text-[9px] font-bold mb-1" style="color:var(--tx3)">生图关键词（可编辑）</div>
                   <textarea v-model="char.avatarPrompt" @change="saveData()" rows="3"
@@ -1831,7 +1832,11 @@
           </div>
           <div id="moyun-character-level-help" class="moyun-character-level-help">档位只调整显示栏目，不会删除、清空或复制已填写内容。</div>
 
-          <section class="moyun-character-section" data-character-section="profile">
+          <div class="flex items-center justify-center flex-wrap gap-2">
+              <button v-if="selectedWorkbenchCharacter.avatarBase64" type="button" aria-label="查看角色立绘" @click="previewImage(selectedWorkbenchCharacter.avatarBase64)"><img class="rounded-lg object-cover" style="width:48px;height:60px" alt="" :src="selectedWorkbenchCharacter.avatarBase64"></button>
+              <picture-controls label="立绘" :image="selectedWorkbenchCharacter.avatarBase64" :history="selectedWorkbenchCharacter.avatarHistory" :busy="pictureBusy" @upload="chooseBookPicture(selectedWorkbenchCharacter)" @step="commitBookPicture(selectedWorkbenchCharacter,$event)"></picture-controls>
+            </div>
+            <section class="moyun-character-section" data-character-section="profile">
             <div class="moyun-character-section-head"><div><h3>基本档案与声音</h3><p>速写档也始终保留当前状态和写作约束。</p></div></div>
             <div class="moyun-character-fields two">
               <label><span class="label">姓名</span><input v-model="selectedWorkbenchCharacter.name" @change="touchSelectedCharacterWorkbench" class="input-field" placeholder="角色名"></label>
@@ -2624,7 +2629,8 @@
           <span>{{ totalWordCount }} 字</span>
           <span>{{ visibleChapters.length }} 章</span>
         </div>
-        <div v-if="imageReady" class="mt-3 space-y-2">
+        <picture-controls label="封面" :image="coverImage" :history="coverHistory" :busy="pictureBusy" @upload="chooseBookPicture(null)" @step="commitBookPicture(null,$event)"></picture-controls>
+      <div v-if="imageReady" class="mt-3 space-y-2">
           <!-- 封面关键词编辑 -->
           <div class="max-w-md mx-auto">
             <div class="text-[9px] font-bold mb-1 text-center" style="color:var(--tx3)">封面生图关键词（可编辑）</div>
@@ -2644,7 +2650,7 @@
                     style="background:var(--accent-soft);color:var(--accent);border:1px solid var(--bd)"
                     :style="(isGeneratingCover || !coverPromptTags)?'opacity:.5':''">
               <span v-if="isGeneratingCover" class="loading-spinner"></span>{{ isGeneratingCover ? '生成中...' : '🖼️ 生成封面' }}
-            </button><button v-if="coverImage" @click="coverImage='';saveData()" class="text-[10px] px-2 py-1 rounded-full" style="color:var(--err)">删除</button>
+            </button><button v-if="coverImage" @click="commitBookPicture(null,'')" class="text-[10px] px-2 py-1 rounded-full" style="color:var(--err)">隐藏</button>
           </div>
         </div>
 
@@ -2859,7 +2865,7 @@
                 </template>
               </div>
               <!-- 编辑模式 -->
-              <chapter-editor v-else :ch="ch" :idx="idx" :render-images="renderChapterImageEditor" @dirty="saveData"></chapter-editor>
+              <chapter-editor v-else :ch="ch" :idx="idx" :render-images="renderChapterImageEditor" @dirty="saveData" @insert-picture="insertLocalPicture"></chapter-editor>
 			  
               <!-- ═══ 书评区 ═══ -->
               <div v-if="!ch.isEditing && ((ch.comments && ch.comments.length > 0) || ch.isGeneratingComments)" class="px-5 md:px-10 py-4" style="border-top:1px solid var(--bd)">
@@ -4512,13 +4518,14 @@
             <label class="btn-primary flex-1 min-h-[44px] px-3 text-sm inline-flex items-center justify-center gap-2 cursor-pointer">
               <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>
               {{ bookEditorDraft.coverImage ? '更换封面' : '上传封面' }}
-              <input type="file" accept="image/*" data-book-cover-file class="sr-only" @change="handleBookCoverFile">
+              <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" :disabled="coverReading" data-book-cover-file class="sr-only" @change="handleBookCoverFile">
             </label>
-            <button type="button" @click="removeBookEditorCover" :disabled="!bookEditorDraft.coverImage"
-                    :title="!bookEditorDraft.coverImage ? '这本书当前没有封面可删除' : '删除封面（保存后生效）'"
-                    class="btn-ghost min-h-[44px] px-4 text-sm disabled:opacity-40">删除封面</button>
+            <button type="button" @click="removeBookEditorCover" :disabled="coverReading || !bookEditorDraft.coverImage"
+                    :title="!bookEditorDraft.coverImage ? '当前没有封面可隐藏' : '隐藏后可用上一张恢复'"
+                    class="btn-ghost min-h-[44px] px-4 text-sm disabled:opacity-40">隐藏封面</button>
           </div>
-          <p class="text-[10px] leading-relaxed" style="color:var(--tx3)">支持常见图片格式，单张不超过 8 MB；图片只保存在当前浏览器的本机存档中。</p>
+          <picture-controls draft label="封面" :image="bookEditorDraft.coverImage" :history="bookEditorDraft.coverHistory" :busy="coverReading" @step="editDraftPicture"></picture-controls>
+          <p class="text-[10px] leading-relaxed" style="color:var(--tx3)">{{ coverReading ? '正在读取图片…' : 'PNG、JPEG、WebP 或 GIF，每张不超过 8 MB。新旧封面都保存在本机，保存后生效。' }}</p>
         </div>
       </div>
       <div class="px-5 py-4 flex gap-3" style="border-top:1px solid var(--bd);padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + var(--moyun-mobile-browser-bottom, 0px))">
@@ -7125,7 +7132,7 @@
 <!-- PART_1_END -->
 </div><!-- #app 结束 -->
 
-<script src="./assets/js/moyun.js?v=d9b5506e8bb8"></script>
+<script src="./assets/js/moyun.js?v=522517ce0d40"></script>
 <!-- PART_1_END -->
 </body>
 </html>

@@ -16,6 +16,8 @@
 
 公测网页标题与顶部显示公测身份；「全局设置 → 关于」可核对当前站点、打开两站及[提交公测反馈](https://github.com/yydcm-129/Moyun/issues)。两站的书库和接口配置独立，不会自动同步。[公测与反馈说明](docs/PUBLIC_TESTING.md)
 
+**1229 公测追加更新**　封面、角色立绘和正文插图都可以使用本机图片。换图保留原图，编辑章节还能在光标位置插图。见[换图指南](docs/ONLINE_VERSION_USER_GUIDE.md#使用自己的图片)和[检测记录](docs/V0.0.20_LOCAL_IMAGES_1229_REPORT.md)。
+
 **1227 公测追加更新**　接口中断后可继续生成、保存已有正文或主动重新生成。连接可单独关闭流式输出。在生图设置里选站点和模型即可复用连接密钥。见[操作指南](docs/ONLINE_VERSION_USER_GUIDE.md)和[检测记录](docs/V0.0.20_RECOVERY_1227_REPORT.md)。
 
 **1218 公测**　从「预设 → 文风设置」可直接用喜欢的整章或段落提炼文风。导入书外范文时，请先下载[文风蒸馏器 1.6](https://yydcm-129.github.io/Moyun/mods/文风蒸馏器1.6_喜欢与本书固定版.json)，在「全局设置 → 插件」导入 JSON。[使用说明](docs/V0.0.20_NATIVE_STYLE_REPORT.md) · [公测记录](docs/V0.0.20_STYLE_1218_RELEASE_REPORT.md)
